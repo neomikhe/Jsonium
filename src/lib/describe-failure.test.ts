@@ -5,7 +5,7 @@ import { DocumentFailure, readFailure } from '../core/failure';
 
 describe('describeFailure', () => {
   it('traduce un codigo conocido a la lengua activa', () => {
-    expect(describeFailure(CATALOGUE.es, 'query-empty')).toBe('La consulta esta vacia');
+    expect(describeFailure(CATALOGUE.es, 'query-empty')).toBe('La consulta está vacía');
     expect(describeFailure(CATALOGUE.en, 'query-empty')).toBe('The query is empty');
   });
 
