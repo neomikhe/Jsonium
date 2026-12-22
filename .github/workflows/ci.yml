@@ -1,9 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -37,7 +36,7 @@ jobs:
         run: |
           # El runtime de Workbox usa fetch por definicion: un service worker sirve
           # desde cache lo que se le pida. El resto del bundle no puede usarlo.
-          if grep -rlInE "fetch\(|XMLHttpRequest|new WebSocket|sendBeacon" dist --include="*.js" | grep -v "workbox-"; then
+          if grep -rlInE "fetch\(|XMLHttpRequest|new WebSocket|EventSource|RTCPeerConnection|sendBeacon" dist --include="*.js" | grep -v "workbox-"; then
             echo "::error::Codigo de la aplicacion con primitivas de red. Jsonium no hace peticiones."
             exit 1
           fi
