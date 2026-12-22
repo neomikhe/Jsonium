@@ -136,6 +136,12 @@ describe('diff: arrays por clave', () => {
     expect(shapesOf(twins, [{ id: 1, v: 'a' }], BY_ID)).toEqual(['removed $[id=#1]']);
   });
 
+  it('un identificador con forma de posicion no tapa a otro elemento', () => {
+    const before = [{ id: '#1', v: 1 }, { v: 9 }];
+    const after = [{ id: '#1', v: 2 }, { v: 9 }];
+    expect(shapesOf(before, after, BY_ID)).toEqual(['changed $[id=#1].v']);
+  });
+
   it('acepta claves numericas y booleanas', () => {
     expect(shapesOf([{ id: 7, v: 1 }], [{ id: 7, v: 2 }], BY_ID)).toEqual(['changed $[id=7].v']);
   });
