@@ -39,6 +39,14 @@ describe('jsonpath: navegacion basica', () => {
     expect(paths('$["clave rara"].nested')).toEqual(['$["clave rara"].nested']);
   });
 
+  it('admite corchetes, comillas escapadas y acentos en las claves', () => {
+    const odd = { 'a]b': 1, 'di"jo': 2, "d'or": 3, año: 4 };
+    expect(previews('$["a]b"]', odd)).toEqual(['1']);
+    expect(previews('$["di\\"jo"]', odd)).toEqual(['2']);
+    expect(previews("$['d\\'or']", odd)).toEqual(['3']);
+    expect(previews('$.año', odd)).toEqual(['4']);
+  });
+
   it('devuelve vacio si la clave no existe', () => {
     expect(paths('$.store.noexiste')).toEqual([]);
   });
@@ -151,6 +159,20 @@ describe('jsonpath: limites y robustez', () => {
 
     expect(result.matches).toHaveLength(10);
     expect(result.isTruncated).toBe(true);
+  });
+
+  it('el limite solo cuenta resultados, no pasos intermedios', () => {
+    const rows = Array.from({ length: 500 }, (_, i) => (i < 490 ? {} : { extra: { v: i } }));
+
+    const result = queryPath({ rows }, '$.rows[*].extra.v', 20);
+
+    expect(result.matches).toHaveLength(10);
+    expect(result.isTruncated).toBe(false);
+  });
+
+  it('un comodin sobre un millon de elementos no desborda la pila', () => {
+    const huge = Array.from({ length: 1_000_000 }, (_, i) => i);
+    expect(queryPath(huge, '$[*]', 10).matches).toHaveLength(10);
   });
 
   it('el descenso recursivo no desborda la pila', () => {

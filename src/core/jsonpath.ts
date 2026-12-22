@@ -25,31 +25,41 @@ type Segment =
   | { kind: 'slice'; from: number | null; to: number | null }
   | { kind: 'descend'; name: string };
 
-const QUOTES = new Set(["'", '"']);
+interface Step {
+  frame: WalkFrame;
+  depth: number;
+}
+
+const DOUBLE_QUOTE = '"';
+const QUOTES = new Set(["'", DOUBLE_QUOTE]);
+const BACKSLASH = '\\';
+const NAME_CHAR = /[\p{L}\p{N}_$-]/u;
 
 export function queryPath(root: unknown, expression: string, limit: number): QueryResult {
   const startedAt = performance.now();
-  const segments = parseSegments(expression);
-  let frames: WalkFrame[] = [{ value: root, link: null }];
-
-  for (const segment of segments) {
-    frames = expand(frames, segment, limit);
-  }
-
+  const found = collectFrames(root, parseSegments(expression), limit + 1);
   return {
-    matches: frames.slice(0, limit).map(toMatch),
-    isTruncated: frames.length > limit,
+    matches: found.slice(0, limit).map(toMatch),
+    isTruncated: found.length > limit,
     scanMs: performance.now() - startedAt,
   };
 }
 
-function expand(frames: readonly WalkFrame[], segment: Segment, limit: number): WalkFrame[] {
-  const next: WalkFrame[] = [];
-  for (const frame of frames) {
-    if (next.length > limit) break;
-    next.push(...applySegment(frame, segment));
+function collectFrames(root: unknown, segments: readonly Segment[], limit: number): WalkFrame[] {
+  const found: WalkFrame[] = [];
+  const stack: Step[] = [{ frame: { value: root, link: null }, depth: 0 }];
+  while (found.length < limit) {
+    const step = stack.pop();
+    if (step === undefined) break;
+    const segment = segments[step.depth];
+    if (segment === undefined) found.push(step.frame);
+    else pushReversed(stack, nextSteps(step, segment));
   }
-  return next;
+  return found;
+}
+
+function nextSteps({ frame, depth }: Step, segment: Segment): Step[] {
+  return applySegment(frame, segment).map((next) => ({ frame: next, depth: depth + 1 }));
 }
 
 function applySegment(frame: WalkFrame, segment: Segment): WalkFrame[] {
@@ -142,20 +152,43 @@ function readDescend(source: string, start: number, segments: Segment[]): number
 }
 
 function readBracket(source: string, start: number, segments: Segment[]): number {
-  const close = source.indexOf(']', start);
+  const close = source.indexOf(']', endOfQuoted(source, start + 1));
   if (close === -1) throw new DocumentFailure('query-bracket');
   const inner = source.slice(start + 1, close).trim();
   segments.push(parseBracket(inner));
   return close + 1;
 }
 
+function endOfQuoted(source: string, start: number): number {
+  let at = start;
+  while (source[at] === ' ') at += 1;
+  const quote = source[at] ?? '';
+  if (!QUOTES.has(quote)) return start;
+  at += 1;
+  while (at < source.length && source[at] !== quote) at += source[at] === BACKSLASH ? 2 : 1;
+  return at;
+}
+
 function parseBracket(inner: string): Segment {
   if (inner === '*') return { kind: 'wildcard' };
-  if (QUOTES.has(inner[0] ?? '')) return { kind: 'key', name: inner.slice(1, -1) };
+  if (QUOTES.has(inner[0] ?? '')) return { kind: 'key', name: unquote(inner) };
   if (inner.includes(':')) return parseSlice(inner);
   const at = Number(inner);
   if (!Number.isInteger(at)) throw new DocumentFailure('query-index', inner);
   return { kind: 'index', at };
+}
+
+function unquote(quoted: string): string {
+  if (!quoted.startsWith(DOUBLE_QUOTE)) return dropEscapes(quoted);
+  try {
+    return String(JSON.parse(quoted));
+  } catch {
+    return dropEscapes(quoted);
+  }
+}
+
+function dropEscapes(quoted: string): string {
+  return quoted.slice(1, -1).replace(/\\(.)/gu, '$1');
 }
 
 function parseSlice(inner: string): Segment {
@@ -173,10 +206,6 @@ function toBound(text: string | undefined): number | null {
 
 function readName(source: string, start: number): number {
   let end = start;
-  while (end < source.length && isNameChar(source[end] ?? '')) end += 1;
+  while (end < source.length && NAME_CHAR.test(source[end] ?? '')) end += 1;
   return end;
-}
-
-function isNameChar(char: string): boolean {
-  return /[A-Za-z0-9_$-]/.test(char);
 }
