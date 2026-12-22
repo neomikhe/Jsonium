@@ -202,3 +202,21 @@ describe('mock: desde un JSON Schema escrito a mano', () => {
     expect(new Set(mock.map((row) => row.v === null)).size).toBe(2);
   });
 });
+
+describe('mock: esquemas desmedidos', () => {
+  it('acota un objeto recursivo con muchas ramas', () => {
+    const properties = Object.fromEntries(
+      Array.from({ length: 8 }, (_, index) => [`rama${index}`, { $ref: '#' }]),
+    );
+    const startedAt = performance.now();
+    generateMock({ type: 'object', properties }, OPTIONS);
+    expect(performance.now() - startedAt).toBeLessThan(5000);
+  });
+
+  it('acota un minItems descomunal', () => {
+    const schema = { type: 'array', minItems: 1e9, items: { type: 'integer' } };
+    const mock = generateMock(schema, OPTIONS) as unknown[];
+    expect(mock.length).toBeLessThanOrEqual(200_000);
+    expect(validateSchema(mock, schema, 5).errors[0]?.keyword).toBe('minItems');
+  });
+});

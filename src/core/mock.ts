@@ -44,7 +44,7 @@ class MockBuilder {
 
   build(source: unknown, { key, ancestors }: Place): unknown {
     const schema = isPlainRecord(source) ? source : {};
-    if (isExhausted(schema, ancestors)) return OMITTED;
+    if (this.nodes >= MAX_NODES || isExhausted(schema, ancestors)) return OMITTED;
     this.nodes += 1;
     const flat = this.flatten(schema);
     const fixed = fixedOptions(flat);
@@ -89,12 +89,11 @@ class MockBuilder {
 
   private buildArray(schema: JsonSchema, { ancestors }: Place): unknown[] {
     const { tuple, rest } = itemSchemas(schema);
-    const minimum = numberIn(schema, 'minItems') ?? 0;
+    const length = this.lengthFor(schema, tuple.length);
     const items: unknown[] = [];
-    for (let index = 0; index < this.lengthFor(schema, tuple.length); index += 1) {
+    for (let index = 0; index < length && this.nodes < MAX_NODES; index += 1) {
       const source = index < tuple.length ? tuple[index] : rest;
-      const isOver = this.nodes >= MAX_NODES && index >= minimum;
-      if (isOver || (index >= tuple.length && !isPlainRecord(rest))) break;
+      if (index >= tuple.length && !isPlainRecord(rest)) break;
       const value = this.build(source, { key: '', ancestors });
       if (value !== OMITTED) items.push(value);
     }
