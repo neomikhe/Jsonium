@@ -41,14 +41,19 @@ export interface MockState {
   setSchema: (schema: File | null) => void;
 }
 
-export interface ConvertState {
-  format: OutputFormat;
+interface ConvertOutcome {
   output: ConvertOutput | null;
   error: string | null;
   isRunning: boolean;
+}
+
+export interface ConvertState extends ConvertOutcome {
+  format: OutputFormat;
   setFormat: (format: OutputFormat) => void;
   mock: MockState;
 }
+
+const IDLE: ConvertOutcome = { output: null, error: null, isRunning: false };
 
 export function useConvert(
   client: DocumentClient,
@@ -56,36 +61,28 @@ export function useConvert(
   isActive: boolean,
 ): ConvertState {
   const [format, setFormat] = useState<OutputFormat>('yaml');
-  const [output, setOutput] = useState<ConvertOutput | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
+  const [outcome, setOutcome] = useState<ConvertOutcome>(IDLE);
   const [mockCount, setCount] = useState(MOCK_DEFAULT_COUNT);
   const [mockSchema, setSchema] = useState<File | null>(null);
 
-  const isReady = status.state === 'ready';
-
-  const run = useCallback(() => {
-    setIsRunning(true);
-    void produce(client, format, { count: mockCount, schema: mockSchema })
-      .then((result) => {
-        setOutput(result);
-        setError(null);
-      })
-      .catch((cause: unknown) => {
-        if (isCancelled(cause)) return;
-        setError(messageOf(cause));
-        setOutput(null);
-        if (isSchemaTimeout(cause)) setSchema(null);
-      })
-      .finally(() => {
-        setIsRunning(false);
-      });
-  }, [client, format, mockCount, mockSchema]);
+  const revision = status.state === 'ready' ? status.revision : null;
 
   useEffect(() => {
-    if (!isActive || !isReady) return;
-    run();
-  }, [isActive, isReady, status, run]);
+    if (!isActive || revision === null) return undefined;
+    let isCurrent = true;
+    setOutcome({ ...IDLE, isRunning: true });
+    void produce(client, format, { count: mockCount, schema: mockSchema })
+      .then((output) => {
+        if (isCurrent) setOutcome({ ...IDLE, output });
+      })
+      .catch((cause: unknown) => {
+        if (isSchemaTimeout(cause)) setSchema(null);
+        if (isCurrent) setOutcome(toFailedOutcome(cause));
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [client, format, mockCount, mockSchema, revision, isActive]);
 
   const setMockCount = useCallback((count: number) => {
     setCount(Math.max(1, Math.min(MOCK_MAX_COUNT, count)));
@@ -98,7 +95,11 @@ export function useConvert(
     setSchema,
   };
 
-  return { format, output, error, isRunning, setFormat, mock };
+  return { ...outcome, format, setFormat, mock };
+}
+
+function toFailedOutcome(cause: unknown): ConvertOutcome {
+  return isCancelled(cause) ? IDLE : { ...IDLE, error: messageOf(cause) };
 }
 
 function produce(
