@@ -123,6 +123,19 @@ describe('diff: arrays por clave', () => {
     expect(shapesOf(withObjectIds, changed, BY_ID)).toEqual(['changed $[id=#1].v']);
   });
 
+  it('no pierde elementos con el identificador repetido', () => {
+    const twins = [
+      { id: 1, v: 'a' },
+      { id: 1, v: 'b' },
+    ];
+    const changed = [
+      { id: 1, v: 'cambiado' },
+      { id: 1, v: 'b' },
+    ];
+    expect(shapesOf(twins, changed, BY_ID)).toEqual(['changed $[id=1].v']);
+    expect(shapesOf(twins, [{ id: 1, v: 'a' }], BY_ID)).toEqual(['removed $[id=#1]']);
+  });
+
   it('acepta claves numericas y booleanas', () => {
     expect(shapesOf([{ id: 7, v: 1 }], [{ id: 7, v: 2 }], BY_ID)).toEqual(['changed $[id=7].v']);
   });

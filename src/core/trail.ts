@@ -1,6 +1,6 @@
 import { childrenOf, positionOf } from './children';
 import type { ChildEntry } from './children';
-import { identityOf } from './identity';
+import { identitiesOf } from './identity';
 import { segmentsOf } from './json-path';
 import type { PathSegment } from './json-path';
 import type { NodeId, NodeSummary } from './types';
@@ -53,9 +53,7 @@ function settle(value: unknown, segment: PathSegment): PathSegment | null {
   const match = segment.match;
   if (match === null) return segment;
   if (!Array.isArray(value)) return null;
-  const at = value.findIndex(
-    (item, index) => identityOf(item, match.key, index) === match.identity,
-  );
+  const at = identitiesOf(value, match.key).indexOf(match.identity);
   return at === -1 ? null : { key: null, index: at, match: null };
 }
 

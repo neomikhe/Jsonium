@@ -1,4 +1,4 @@
-import { identityOf } from './identity';
+import { identitiesOf } from './identity';
 import type { PathLink } from './json-path';
 import { pathFrom } from './json-path';
 import { isArrayValue, isPlainRecord, kindOf, previewOf } from './json-value';
@@ -141,11 +141,7 @@ function keyedTasks(pair: Pair, arrayKey: string): Task[] {
 }
 
 function indexByKey(items: readonly unknown[], arrayKey: string): Map<string, unknown> {
-  const byKey = new Map<string, unknown>();
-  items.forEach((item, index) => {
-    byKey.set(identityOf(item, arrayKey, index), item);
-  });
-  return byKey;
+  return new Map(identitiesOf(items, arrayKey).map((identity, index) => [identity, items[index]]));
 }
 
 function keyLink(parent: PathLink | null, key: string): PathLink {
