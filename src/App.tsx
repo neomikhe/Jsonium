@@ -9,6 +9,7 @@ import { Toolbar } from './components/Toolbar';
 import { EDITOR_MAX_BYTES, INDENT_SPACES } from './core/limits';
 import { extensionFor } from './lib/use-convert';
 import type { OutputFormat } from './lib/use-convert';
+import type { BranchSize } from './core/branches';
 import type { DiffResult } from './core/diff';
 import { locatePath } from './core/locate';
 import type { Span } from './core/locate';
@@ -142,11 +143,12 @@ export function App() {
   );
 
   const revealBranch = useCallback(
-    (path: string) => {
+    ({ path, isGroup }: BranchSize) => {
       setMode('tree');
-      revealInTreeAndClearSearch(path);
+      if (isGroup) search.setQuery(path);
+      else revealInTreeAndClearSearch(path);
     },
-    [revealInTreeAndClearSearch],
+    [search, revealInTreeAndClearSearch],
   );
 
   const exportDiff = useCallback((result: DiffResult) => {

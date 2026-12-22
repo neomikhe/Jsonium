@@ -1,3 +1,4 @@
+import type { BranchSize } from '../core/branches';
 import type { ParseResult } from '../core/types';
 import type { StatsReport } from '../lib/use-stats';
 import { StatsPanel } from './StatsPanel';
@@ -8,7 +9,7 @@ interface DocumentSummaryProps {
   result: ParseResult;
   report: StatsReport | null;
   onRequestStats: () => void;
-  onRevealBranch: (path: string) => void;
+  onRevealBranch: (branch: BranchSize) => void;
 }
 
 export function DocumentSummary(props: DocumentSummaryProps) {

@@ -1,5 +1,5 @@
-import { pathFrom } from './json-path';
-import { countChildren, kindOf } from './json-value';
+import { pathFrom, segmentOf } from './json-path';
+import { countChildren, isArrayValue, isPlainRecord, kindOf } from './json-value';
 import type { JsonKind } from './types';
 import { childFrames } from './walk';
 import type { WalkFrame } from './walk';
@@ -11,6 +11,7 @@ export interface BranchSize {
   kind: JsonKind;
   chars: number;
   share: number;
+  isGroup: boolean;
 }
 
 export interface BranchReport {
@@ -18,18 +19,16 @@ export interface BranchReport {
   hiddenCount: number;
 }
 
-interface MeasuredBranch {
-  frame: WalkFrame;
-  chars: number;
-}
+type MeasuredBranch = Omit<BranchSize, 'share'>;
 
 export function measureBranches(root: unknown, limit: number): BranchReport {
   const parent = firstFork({ value: root, link: null });
-  const measured = childFrames(parent).map((frame) => ({ frame, chars: sizeOf(frame.value) }));
+  const isRepetitive = isArrayValue(parent.value) && parent.value.length > limit;
+  const measured = isRepetitive ? measureFields(parent) : measureChildren(parent);
   const total = measured.reduce((sum, branch) => sum + branch.chars, 0);
   const largest = measured.sort((left, right) => right.chars - left.chars).slice(0, limit);
   return {
-    branches: largest.map((branch) => describe(branch, total)),
+    branches: largest.map((branch) => ({ ...branch, share: shareOf(branch.chars, total) })),
     hiddenCount: measured.length - largest.length,
   };
 }
@@ -44,13 +43,40 @@ function firstFork(start: WalkFrame): WalkFrame {
   return frame;
 }
 
-function describe({ frame, chars }: MeasuredBranch, total: number): BranchSize {
-  return {
-    path: pathFrom(frame.link),
-    kind: kindOf(frame.value),
-    chars,
-    share: total === 0 ? 0 : chars / total,
-  };
+function measureChildren(parent: WalkFrame): MeasuredBranch[] {
+  return childFrames(parent).map(({ value, link }) => ({
+    path: pathFrom(link),
+    kind: kindOf(value),
+    chars: sizeOf(value),
+    isGroup: false,
+  }));
+}
+
+function measureFields(parent: WalkFrame): MeasuredBranch[] {
+  const groups = new Map<string | null, MeasuredBranch>();
+  const prefix = `${pathFrom(parent.link)}[*]`;
+  for (const item of parent.value as readonly unknown[]) {
+    const fields = isPlainRecord(item) ? Object.entries(item) : [[null, item] as const];
+    for (const [key, value] of fields) {
+      const group = groups.get(key) ?? {
+        path: `${prefix}${segmentOf(key, null)}`,
+        kind: kindOf(value),
+        chars: 0,
+        isGroup: true,
+      };
+      group.chars += sizeOf(value) + (key === null ? 0 : keyLength(key));
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()];
+}
+
+function shareOf(chars: number, total: number): number {
+  return total === 0 ? 0 : chars / total;
+}
+
+function keyLength(key: string): number {
+  return key.length + QUOTES_LENGTH + 1;
 }
 
 function sizeOf(root: unknown): number {
@@ -70,7 +96,7 @@ function ownLength(value: unknown, stack: unknown[]): number {
   const keys = Object.keys(value);
   let chars = keys.length + 1;
   for (const key of keys) {
-    chars += key.length + QUOTES_LENGTH + 1;
+    chars += keyLength(key);
     stack.push((value as Record<string, unknown>)[key]);
   }
   return chars;

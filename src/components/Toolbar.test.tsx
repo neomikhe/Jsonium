@@ -143,7 +143,7 @@ describe('StatsPanel', () => {
   it('muestra el tamaño de cada rama y lleva a ella', () => {
     const onReveal = vi.fn();
     const sizes: BranchReport = {
-      branches: [{ path: '$.items', kind: 'array', chars: 2048, share: 0.8 }],
+      branches: [{ path: '$.items', kind: 'array', chars: 2048, share: 0.8, isGroup: false }],
       hiddenCount: 3,
     };
     const kinds = { object: 1, array: 1, string: 0, number: 0, boolean: 0, null: 0 };
@@ -152,7 +152,7 @@ describe('StatsPanel', () => {
 
     fireEvent.click(screen.getByText('$.items'));
 
-    expect(onReveal).toHaveBeenCalledWith('$.items');
+    expect(onReveal).toHaveBeenCalledWith(sizes.branches[0]);
     expect(screen.getByText('2.0 KB · 80.0%')).toBeDefined();
     expect(screen.getByText('3 más')).toBeDefined();
   });

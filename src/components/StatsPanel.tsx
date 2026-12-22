@@ -1,3 +1,4 @@
+import type { BranchSize } from '../core/branches';
 import type { JsonKind } from '../core/types';
 import { formatCount } from '../lib/format';
 import { useMessages } from '../lib/i18n';
@@ -9,7 +10,7 @@ const FULL_PERCENT = 100;
 
 interface StatsPanelProps {
   report: StatsReport;
-  onReveal: (path: string) => void;
+  onReveal: (branch: BranchSize) => void;
 }
 
 export function StatsPanel({ report, onReveal }: StatsPanelProps) {

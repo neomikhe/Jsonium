@@ -6,7 +6,7 @@ const FULL_PERCENT = 100;
 
 interface BranchSizesProps {
   sizes: BranchReport;
-  onReveal: (path: string) => void;
+  onReveal: (branch: BranchSize) => void;
 }
 
 export function BranchSizes({ sizes, onReveal }: BranchSizesProps) {
@@ -32,7 +32,7 @@ export function BranchSizes({ sizes, onReveal }: BranchSizesProps) {
 
 interface BranchRowProps {
   branch: BranchSize;
-  onReveal: (path: string) => void;
+  onReveal: (branch: BranchSize) => void;
 }
 
 function BranchRow({ branch, onReveal }: BranchRowProps) {
@@ -44,7 +44,7 @@ function BranchRow({ branch, onReveal }: BranchRowProps) {
         className="stats__path"
         title={`${messages.showInTree}: ${branch.path}`}
         onClick={() => {
-          onReveal(branch.path);
+          onReveal(branch);
         }}
       >
         {branch.path}

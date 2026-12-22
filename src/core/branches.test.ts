@@ -13,7 +13,7 @@ describe('measureBranches', () => {
 
   it('coincide con la longitud minificada si no hay caracteres escapados', () => {
     const value = { a: [1, 2, { b: null, c: true }], d: {}, e: [], f: 'texto' };
-    const { branches } = measureBranches([value, 0], 1);
+    const { branches } = measureBranches([value, 0], 5);
     const empties = 2;
     expect(branches[0]?.chars).toBe(JSON.stringify(value).length - empties);
   });
@@ -23,11 +23,20 @@ describe('measureBranches', () => {
     expect(branches.map((branch) => branch.path)).toEqual(['$.data.items[1]', '$.data.items[0]']);
   });
 
+  it('agrupa por campo los arrays con muchos elementos', () => {
+    const rows = Array.from({ length: 100 }, () => ({ id: 1, bio: 'x'.repeat(50) }));
+    const { branches } = measureBranches({ rows: [...rows, 'suelto'] }, 8);
+    expect(branches.map((branch) => branch.path)).toEqual([
+      '$.rows[*].bio',
+      '$.rows[*].id',
+      '$.rows[*]',
+    ]);
+    expect(branches[0]).toMatchObject({ kind: 'string', isGroup: true, chars: 100 * 58 });
+  });
+
   it('limita las ramas e indica cuantas quedan fuera', () => {
-    const report = measureBranches(
-      Array.from({ length: 50 }, (_, index) => index),
-      8,
-    );
+    const wide = Object.fromEntries(Array.from({ length: 50 }, (_, index) => [`k${index}`, 1]));
+    const report = measureBranches(wide, 8);
     expect(report.branches).toHaveLength(8);
     expect(report.hiddenCount).toBe(42);
   });
