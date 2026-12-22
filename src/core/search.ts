@@ -1,10 +1,14 @@
+import { DocumentFailure } from './failure';
 import type { PathLink } from './json-path';
 import { pathFrom } from './json-path';
 import { kindOf, previewOf } from './json-value';
+import { queryPath } from './jsonpath';
 import { pushReversed } from './stack';
 import { childFrames } from './walk';
 
-export type SearchWhere = 'key' | 'value';
+const PATH_START = /^\$[.[]/;
+
+export type SearchWhere = 'key' | 'value' | 'path';
 
 export interface SearchMatch {
   path: string;
@@ -29,6 +33,27 @@ interface Frame {
 }
 
 export function search(root: unknown, options: SearchOptions): SearchResult {
+  return searchByPath(root, options) ?? searchByText(root, options);
+}
+
+function searchByPath(root: unknown, options: SearchOptions): SearchResult | null {
+  if (!PATH_START.test(options.query.trim())) return null;
+  try {
+    const found = queryPath(root, options.query, options.limit);
+    if (found.matches.length === 0) return null;
+    const matches = found.matches.map(({ path, preview }): SearchMatch => ({
+      path,
+      preview,
+      where: 'path',
+    }));
+    return { ...found, matches };
+  } catch (cause) {
+    if (cause instanceof DocumentFailure) return null;
+    throw cause;
+  }
+}
+
+function searchByText(root: unknown, options: SearchOptions): SearchResult {
   const startedAt = performance.now();
   const needle = options.query.trim().toLowerCase();
   if (needle === '') return { matches: [], isTruncated: false, scanMs: 0 };

@@ -5,6 +5,7 @@ import type { PaneMode } from './pane-mode';
 import type { Theme } from './use-theme';
 import type { FailureCode } from '../core/failure';
 import type { RepairKind } from '../core/repair';
+import type { SearchWhere } from '../core/search';
 import type { ShareFailure } from './share-url';
 import type { QueryLanguage } from './use-query';
 
@@ -58,6 +59,7 @@ export interface Messages {
   noMatchesFor: (query: string) => string;
   matches: (count: string) => string;
   searchResults: string;
+  matchedIn: Record<SearchWhere, string>;
   copyPathTitle: string;
   limitReached: string;
   inTime: (time: string) => string;
@@ -183,12 +185,13 @@ const ES: Messages = {
   parsing: (name) => `Parseando ${name}...`,
   parseFailed: (name, error) => `No se pudo parsear ${name}: ${error}`,
 
-  searchPlaceholder: 'Buscar por clave o valor',
+  searchPlaceholder: 'Buscar por clave, valor o ruta ($.users[0])',
   searchLabel: 'Buscar en el documento',
   searching: (query) => `Buscando ${query}...`,
   noMatchesFor: (query) => `Sin coincidencias para ${query}`,
   matches: (count) => `${count} coincidencias`,
   searchResults: 'Resultados de la búsqueda',
+  matchedIn: { key: 'clave', value: 'valor', path: 'ruta' },
   copyPathTitle: 'Copiar ruta',
   limitReached: 'límite alcanzado',
   inTime: (time) => `en ${time}`,
@@ -384,12 +387,13 @@ const EN: Messages = {
   parsing: (name) => `Parsing ${name}...`,
   parseFailed: (name, error) => `Could not parse ${name}: ${error}`,
 
-  searchPlaceholder: 'Search by key or value',
+  searchPlaceholder: 'Search by key, value or path ($.users[0])',
   searchLabel: 'Search the document',
   searching: (query) => `Searching ${query}...`,
   noMatchesFor: (query) => `No matches for ${query}`,
   matches: (count) => `${count} matches`,
   searchResults: 'Search results',
+  matchedIn: { key: 'key', value: 'value', path: 'path' },
   copyPathTitle: 'Copy path',
   limitReached: 'limit reached',
   inTime: (time) => `in ${time}`,

@@ -95,4 +95,19 @@ describe('search', () => {
     expect(result.matches).toHaveLength(1);
     expect(result.matches[0]?.path.endsWith('.next')).toBe(true);
   });
+
+  it('una ruta lleva directamente a sus nodos', () => {
+    const result = search(DOC, { query: ' $.users[1].name ', limit: 10 });
+    expect(result.matches).toEqual([
+      { path: '$.users[1].name', preview: '"Linus"', where: 'path' },
+    ]);
+    expect(paths('$.users[*].active')).toHaveLength(2);
+  });
+
+  it('una ruta invalida o sin resultados se busca como texto', () => {
+    const doc = { nota: 'usa $.precio y $[', precio: 1 };
+    const found = (query: string) => search(doc, { query, limit: 10 }).matches[0]?.where;
+    expect(found('$.precio y')).toBe('value');
+    expect(found('$[')).toBe('value');
+  });
 });

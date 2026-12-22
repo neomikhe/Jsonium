@@ -42,7 +42,9 @@ export function SearchPanel(props: SearchPanelProps) {
                 onRevealInTree(match.path);
               }}
             >
-              <span className={`hit__where hit__where--${match.where}`}>{match.where}</span>
+              <span className={`hit__where hit__where--${match.where}`}>
+                {messages.matchedIn[match.where]}
+              </span>
               <span className="hit__path">{match.path}</span>
               <span className="hit__preview">{match.preview}</span>
             </button>
