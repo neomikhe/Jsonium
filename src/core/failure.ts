@@ -18,6 +18,7 @@ export const FAILURE_CODES = [
   'query-bracket',
   'query-index',
   'query-bound',
+  'schema-recursion',
   'jq-too-large',
   'jq-timeout',
   'jq-superseded',

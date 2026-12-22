@@ -185,7 +185,7 @@ describe('validate: robustez', () => {
 
   it('trata __proto__ como una clave normal', () => {
     const parsed: unknown = JSON.parse('{"__proto__": 1}');
-    const schema = { properties: { __proto__: { type: 'string' } } };
+    const schema: unknown = JSON.parse('{"properties": {"__proto__": {"type": "string"}}}');
 
     expect(errorsOf(parsed, schema)).toEqual(['type $.__proto__']);
     expect(Object.prototype).not.toHaveProperty('polluted');
@@ -194,5 +194,131 @@ describe('validate: robustez', () => {
   it('el resultado dice si es valido', () => {
     expect(validateSchema({ a: 1 }, { required: ['a'] }, LIMIT).isValid).toBe(true);
     expect(validateSchema({}, { required: ['a'] }, LIMIT).isValid).toBe(false);
+  });
+});
+
+describe('validate: referencias', () => {
+  const TREE = {
+    definitions: {
+      node: {
+        type: 'object',
+        required: ['name'],
+        properties: {
+          name: { type: 'string' },
+          children: { items: { $ref: '#/definitions/node' } },
+        },
+      },
+    },
+    $ref: '#/definitions/node',
+  };
+
+  it('resuelve referencias locales y esquemas recursivos', () => {
+    const tree = { name: 'a', children: [{ name: 'b', children: [{ name: 3 }] }, {}] };
+    expect(errorsOf(tree, TREE)).toEqual([
+      'type $.children[0].children[0].name',
+      'required $.children[1]',
+    ]);
+  });
+
+  it('decodifica los punteros JSON', () => {
+    const schema = {
+      $defs: { 'a/b c~d': { type: 'number' } },
+      properties: { x: { $ref: '#/$defs/a~1b%20c~0d' } },
+    };
+    expect(errorsOf({ x: 'no' }, schema)).toEqual(['type $.x']);
+  });
+
+  it('aplica tambien las reglas que acompañan a la referencia', () => {
+    const schema = { $defs: { n: { type: 'number' } }, $ref: '#/$defs/n', minimum: 5 };
+    expect(errorsOf(3, schema)).toEqual(['minimum $']);
+  });
+
+  it('avisa de las referencias remotas, rotas o circulares en lugar de darlas por buenas', () => {
+    for (const ref of ['https://example.invalid/x.json', '#/no/existe', '#/constructor']) {
+      expect(errorsOf(1, { $ref: ref })).toEqual(['$ref $']);
+    }
+    expect(errorsOf(1, { $ref: '#' })).toEqual(['$ref $']);
+  });
+
+  it('un esquema que se llama a si mismo sin avanzar falla en vez de colgarse', () => {
+    expect(() => validateSchema(1, { allOf: [{ $ref: '#' }] }, LIMIT)).toThrow('schema-recursion');
+  });
+
+  it('una rama recursiva avanza con el documento', () => {
+    const schema = {
+      anyOf: [{ type: 'number' }, { type: 'array', items: { $ref: '#' } }],
+    };
+    expect(isValid([1, [2, [3, 3]]], schema)).toBe(true);
+    expect(errorsOf([1, [2, ['x']]], schema)).toEqual(['anyOf $']);
+  });
+});
+
+describe('validate: reglas sobre claves, tuplas y condiciones', () => {
+  it('not rechaza lo que cumple el esquema', () => {
+    expect(errorsOf(1, { not: { type: 'number' } })).toEqual(['not $']);
+    expect(isValid('x', { not: { type: 'number' } })).toBe(true);
+  });
+
+  it('if elige entre then y else', () => {
+    const schema = {
+      if: { properties: { pais: { const: 'ES' } } },
+      then: { required: ['nif'] },
+      else: { required: ['vat'] },
+    };
+    expect(errorsOf({ pais: 'ES' }, schema)).toEqual(['then $']);
+    expect(errorsOf({ pais: 'PT' }, schema)).toEqual(['else $']);
+    expect(isValid({ pais: 'PT', vat: 'x' }, schema)).toBe(true);
+  });
+
+  it('patternProperties valida las claves y cuentan como declaradas', () => {
+    const schema = {
+      patternProperties: { '^x-': { type: 'string' } },
+      additionalProperties: false,
+    };
+    expect(errorsOf({ 'x-a': 1, otra: 1 }, schema)).toEqual([
+      'additionalProperties $',
+      'type $["x-a"]',
+    ]);
+  });
+
+  it('valida tuplas por posicion', () => {
+    const tuple = [{ type: 'string' }, { type: 'number' }];
+    expect(errorsOf([1, 1], { prefixItems: tuple })).toEqual(['type $[0]']);
+    expect(errorsOf(['a', 1, 1], { items: tuple, additionalItems: { type: 'string' } })).toEqual([
+      'type $[2]',
+    ]);
+  });
+
+  it('respeta minProperties y maxProperties', () => {
+    expect(errorsOf({}, { minProperties: 1 })).toEqual(['minProperties $']);
+    expect(errorsOf({ a: 1, b: 2 }, { maxProperties: 1 })).toEqual(['maxProperties $']);
+  });
+});
+
+describe('validate: precision', () => {
+  it('multipleOf tolera el redondeo de los decimales', () => {
+    expect(isValid(19.99, { multipleOf: 0.01 })).toBe(true);
+    expect(isValid(19.995, { multipleOf: 0.01 })).toBe(false);
+  });
+
+  it('enum y const ignoran el orden de las claves', () => {
+    expect(isValid({ a: 1, b: 2 }, { enum: [{ b: 2, a: 1 }] })).toBe(true);
+    expect(isValid({ a: 1, b: 2 }, { const: { b: 2, a: 1 } })).toBe(true);
+  });
+
+  it('la longitud cuenta caracteres, no unidades UTF-16', () => {
+    expect(isValid('🙂🙂', { maxLength: 2 })).toBe(true);
+  });
+
+  it('acepta patrones que solo son validos sin el modo unicode', () => {
+    expect(isValid('a-b', { pattern: '^[\\w-.]+$' })).toBe(true);
+  });
+
+  it('enumera las reglas del esquema que no comprueba', () => {
+    const schema = { properties: { mail: { format: 'email' } }, propertyNames: {} };
+    expect(validateSchema({ mail: 'x' }, schema, LIMIT).unchecked).toEqual([
+      'format',
+      'propertyNames',
+    ]);
   });
 });

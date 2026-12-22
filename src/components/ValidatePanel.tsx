@@ -36,6 +36,11 @@ export function ValidatePanel(props: ValidatePanelProps) {
 
       {error !== null && <p className="notice notice--error">{describeFailure(messages, error)}</p>}
       {isRunning && <p className="notice">{messages.validating}</p>}
+      {result !== null && result.unchecked.length > 0 && (
+        <p className="notice notice--slim">
+          {messages.uncheckedKeywords(result.unchecked.join(', '))}
+        </p>
+      )}
       {result !== null && !isRunning && <Findings result={result} onReveal={onReveal} />}
     </>
   );

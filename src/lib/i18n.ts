@@ -109,6 +109,7 @@ export interface Messages {
   documentValid: string;
   violations: (count: string) => string;
   violationsLabel: string;
+  uncheckedKeywords: (keywords: string) => string;
   rule: Record<string, string>;
 
   failure: Record<FailureCode, string>;
@@ -256,6 +257,7 @@ const ES: Messages = {
   documentValid: 'El documento cumple el esquema.',
   violations: (count) => `${count} incumplimientos`,
   violationsLabel: 'Incumplimientos del esquema',
+  uncheckedKeywords: (keywords) => `El esquema usa reglas que no se comprueban: ${keywords}`,
   rule: {
     schema: 'el esquema debe ser un objeto',
     type: 'tipo incorrecto',
@@ -277,6 +279,12 @@ const ES: Messages = {
     allOf: 'no cumple todas las ramas',
     anyOf: 'no cumple ninguna rama',
     oneOf: 'no cumple exactamente una rama',
+    not: 'cumple un esquema que no debía cumplir',
+    then: 'no cumple la rama then',
+    else: 'no cumple la rama else',
+    minProperties: 'tiene menos claves de las exigidas',
+    maxProperties: 'tiene más claves de las permitidas',
+    $ref: 'referencia sin resolver, solo se admiten las locales',
   },
 
   failure: {
@@ -300,6 +308,8 @@ const ES: Messages = {
     'query-bracket': 'Falta el corchete de cierre',
     'query-index': 'Índice no válido',
     'query-bound': 'Límite no válido',
+    'schema-recursion':
+      'El esquema se llama a sí mismo sin fin o el documento anida demasiados niveles',
     'jq-too-large': 'jq solo admite documentos de hasta 5 MB. Usa JSONPath para este documento',
     'jq-timeout': 'El programa jq tardó más de 10 segundos y se detuvo',
     'jq-superseded': 'Una consulta más reciente sustituyó a esta',
@@ -460,6 +470,7 @@ const EN: Messages = {
   documentValid: 'The document satisfies the schema.',
   violations: (count) => `${count} violations`,
   violationsLabel: 'Schema violations',
+  uncheckedKeywords: (keywords) => `The schema uses rules that are not checked: ${keywords}`,
   rule: {
     schema: 'the schema must be an object',
     type: 'wrong type',
@@ -481,6 +492,12 @@ const EN: Messages = {
     allOf: 'does not satisfy every branch',
     anyOf: 'does not satisfy any branch',
     oneOf: 'does not satisfy exactly one branch',
+    not: 'satisfies a schema it must not satisfy',
+    then: 'does not satisfy the then branch',
+    else: 'does not satisfy the else branch',
+    minProperties: 'fewer keys than required',
+    maxProperties: 'more keys than allowed',
+    $ref: 'unresolved reference, only local ones are supported',
   },
 
   failure: {
@@ -503,6 +520,8 @@ const EN: Messages = {
     'query-bracket': 'The closing bracket is missing',
     'query-index': 'Invalid index',
     'query-bound': 'Invalid bound',
+    'schema-recursion':
+      'The schema refers to itself endlessly or the document is nested too deeply',
     'jq-too-large': 'jq only takes documents up to 5 MB. Use JSONPath for this one',
     'jq-timeout': 'The jq program ran for more than 10 seconds and was stopped',
     'jq-superseded': 'A newer query replaced this one',

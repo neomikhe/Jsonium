@@ -1,205 +1,135 @@
-import type { PathLink } from './json-path';
-import { ROOT_PATH, pathFrom } from './json-path';
-import { isArrayValue, isPlainRecord, kindOf } from './json-value';
+import { DocumentFailure } from './failure';
+import type { JsonSchema } from './infer-schema';
+import { ROOT_PATH } from './json-path';
+import { isArrayValue, isPlainRecord } from './json-value';
+import { SchemaRefs } from './schema-refs';
+import { RULE_CHECKS, fault, matchesPattern } from './schema-rules';
+import type { SchemaCheck, SchemaTarget, ValidationError } from './schema-rules';
 import { pushReversed } from './stack';
 
-export interface ValidationError {
-  path: string;
-  keyword: string;
-  detail: string;
-}
+const MAX_BRANCH_DEPTH = 500;
+const COMBINATORS = ['allOf', 'anyOf', 'oneOf'];
+const UNCHECKED_KEYWORDS = [
+  '$dynamicRef',
+  'contains',
+  'dependencies',
+  'dependentRequired',
+  'dependentSchemas',
+  'format',
+  'propertyNames',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+];
+
+export type { ValidationError } from './schema-rules';
 
 export interface ValidationResult {
   errors: ValidationError[];
+  unchecked: string[];
   isValid: boolean;
   isTruncated: boolean;
   scanMs: number;
 }
 
-interface Task {
-  value: unknown;
-  schema: Record<string, unknown>;
-  link: PathLink | null;
-}
-
-interface Rule {
-  keyword: string;
-  holds: (measured: number, bound: number) => boolean;
-}
-
-const NUMBER_RULES: readonly Rule[] = [
-  { keyword: 'minimum', holds: (v, b) => v >= b },
-  { keyword: 'maximum', holds: (v, b) => v <= b },
-  { keyword: 'exclusiveMinimum', holds: (v, b) => v > b },
-  { keyword: 'exclusiveMaximum', holds: (v, b) => v < b },
-  {
-    keyword: 'multipleOf',
-    holds: (v, b) => b !== 0 && Number.isInteger(v / b),
-  },
-];
-
-const LENGTH_RULES: readonly Rule[] = [
-  { keyword: 'minLength', holds: (v, b) => v >= b },
-  { keyword: 'maxLength', holds: (v, b) => v <= b },
-];
-
-const SIZE_RULES: readonly Rule[] = [
-  { keyword: 'minItems', holds: (v, b) => v >= b },
-  { keyword: 'maxItems', holds: (v, b) => v <= b },
-];
-
-const CHECKS: readonly ((task: Task) => ValidationError[])[] = [
-  checkType,
-  checkEnum,
-  checkConst,
-  checkNumbers,
-  checkStrings,
-  checkArrays,
-  checkRequired,
-  checkAdditional,
-  checkCombinators,
-];
-
 export function validateSchema(value: unknown, schema: unknown, limit: number): ValidationResult {
   const startedAt = performance.now();
-  if (!isPlainRecord(schema)) {
-    return {
-      errors: [{ path: ROOT_PATH, keyword: 'schema', detail: '' }],
-      isValid: false,
-      isTruncated: false,
-      scanMs: performance.now() - startedAt,
-    };
-  }
-
-  const errors: ValidationError[] = [];
-  const stack: Task[] = [{ value, schema, link: null }];
-
-  while (stack.length > 0 && errors.length < limit) {
-    const task = stack.pop();
-    if (task === undefined) break;
-    for (const check of CHECKS) errors.push(...check(task));
-    pushReversed(stack, childTasks(task));
-  }
-
+  const validator = new Validator(schema);
+  const errors = isPlainRecord(schema)
+    ? validator.findErrors({ value, schema, link: null }, limit)
+    : [{ path: ROOT_PATH, keyword: 'schema', detail: '' }];
   return {
     errors: errors.slice(0, limit),
+    unchecked: [...validator.unchecked].sort(),
     isValid: errors.length === 0,
     isTruncated: errors.length >= limit,
     scanMs: performance.now() - startedAt,
   };
 }
 
-function checkType(task: Task): ValidationError[] {
-  const expected = task.schema['type'];
-  if (expected === undefined) return [];
-  const allowed = isArrayValue(expected) ? expected : [expected];
-  if (matchesType(task.value, allowed)) return [];
-  return [fault(task, 'type', `${allowed.join('|')} != ${kindOf(task.value)}`)];
-}
-
-function matchesType(value: unknown, allowed: readonly unknown[]): boolean {
-  if (allowed.includes(kindOf(value))) return true;
-  return allowed.includes('integer') && typeof value === 'number' && Number.isInteger(value);
-}
-
-function checkEnum(task: Task): ValidationError[] {
-  const options = task.schema['enum'];
-  if (!isArrayValue(options)) return [];
-  const encoded = JSON.stringify(task.value);
-  if (options.some((option) => JSON.stringify(option) === encoded)) return [];
-  return [fault(task, 'enum', '')];
-}
-
-function checkConst(task: Task): ValidationError[] {
-  if (!Object.hasOwn(task.schema, 'const')) return [];
-  if (JSON.stringify(task.schema['const']) === JSON.stringify(task.value)) return [];
-  return [fault(task, 'const', '')];
-}
-
-function checkNumbers(task: Task): ValidationError[] {
-  if (typeof task.value !== 'number') return [];
-  return NUMBER_RULES.flatMap((rule) => applyRule(task, rule, task.value as number));
-}
-
-function checkStrings(task: Task): ValidationError[] {
-  if (typeof task.value !== 'string') return [];
-  const text = task.value;
-  return [
-    ...LENGTH_RULES.flatMap((rule) => applyRule(task, rule, text.length)),
-    ...checkPattern(task, text),
+class Validator {
+  readonly unchecked = new Set<string>();
+  private readonly refs: SchemaRefs;
+  private readonly plans = new Map<JsonSchema, readonly SchemaCheck[]>();
+  private readonly active = new Map<JsonSchema, Set<unknown>>();
+  private branchDepth = 0;
+  private readonly checks: readonly SchemaCheck[] = [
+    ...RULE_CHECKS,
+    { keywords: ['additionalProperties'], run: checkAdditional },
+    { keywords: COMBINATORS, run: (target) => this.checkBranches(target) },
+    { keywords: ['not'], run: (target) => this.checkNot(target) },
+    { keywords: ['if'], run: (target) => this.checkCondition(target) },
   ];
-}
 
-function checkArrays(task: Task): ValidationError[] {
-  if (!isArrayValue(task.value)) return [];
-  const items = task.value;
-  return [
-    ...SIZE_RULES.flatMap((rule) => applyRule(task, rule, items.length)),
-    ...checkUnique(task, items),
-  ];
-}
-
-function applyRule(task: Task, rule: Rule, measured: number): ValidationError[] {
-  const bound = task.schema[rule.keyword];
-  if (typeof bound !== 'number') return [];
-  if (rule.holds(measured, bound)) return [];
-  return [fault(task, rule.keyword, bound.toString())];
-}
-
-function checkPattern(task: Task, text: string): ValidationError[] {
-  const pattern = task.schema['pattern'];
-  if (typeof pattern !== 'string') return [];
-  const matcher = compile(pattern);
-  if (matcher === null) return [fault(task, 'pattern', pattern)];
-  return matcher.test(text) ? [] : [fault(task, 'pattern', pattern)];
-}
-
-function compile(pattern: string): RegExp | null {
-  try {
-    return new RegExp(pattern, 'u');
-  } catch {
-    return null;
+  constructor(root: unknown) {
+    this.refs = new SchemaRefs(root);
   }
-}
 
-function checkUnique(task: Task, items: readonly unknown[]): ValidationError[] {
-  if (task.schema['uniqueItems'] !== true) return [];
-  const seen = new Set(items.map((item) => JSON.stringify(item)));
-  if (seen.size === items.length) return [];
-  return [fault(task, 'uniqueItems', '')];
-}
+  findErrors(start: SchemaTarget, limit: number): ValidationError[] {
+    const errors: ValidationError[] = [];
+    const stack = [start];
+    while (stack.length > 0 && errors.length < limit) {
+      const target = stack.pop();
+      if (target === undefined) break;
+      const { schemas, brokenRef } = this.refs.chainOf(target.schema);
+      if (brokenRef !== null) errors.push(fault(target, '$ref', brokenRef));
+      for (const schema of schemas) {
+        this.visit(schemas.length === 1 ? target : { ...target, schema }, errors, stack);
+      }
+    }
+    return errors;
+  }
 
-function checkRequired(task: Task): ValidationError[] {
-  const required = task.schema['required'];
-  if (!isArrayValue(required) || !isPlainRecord(task.value)) return [];
-  const record = task.value;
-  return required
-    .filter((key) => typeof key === 'string' && !Object.hasOwn(record, key))
-    .map((key) => fault(task, 'required', String(key)));
-}
+  private visit(target: SchemaTarget, errors: ValidationError[], stack: SchemaTarget[]): void {
+    for (const { run } of this.planFor(target.schema)) {
+      for (const found of run(target)) errors.push(found);
+    }
+    pushReversed(stack, childTargets(target));
+  }
 
-function checkAdditional(task: Task): ValidationError[] {
-  if (task.schema['additionalProperties'] !== false || !isPlainRecord(task.value)) return [];
-  const known = new Set(Object.keys(toRecord(task.schema['properties'])));
-  return Object.keys(task.value)
-    .filter((key) => !known.has(key))
-    .map((key) => fault(task, 'additionalProperties', key));
-}
+  private planFor(schema: JsonSchema): readonly SchemaCheck[] {
+    const known = this.plans.get(schema);
+    if (known !== undefined) return known;
+    const isUsed = (keyword: string) => Object.hasOwn(schema, keyword);
+    const plan = this.checks.filter(({ keywords }) => keywords.some(isUsed));
+    this.plans.set(schema, plan);
+    for (const keyword of UNCHECKED_KEYWORDS.filter(isUsed)) this.unchecked.add(keyword);
+    return plan;
+  }
 
-function checkCombinators(task: Task): ValidationError[] {
-  return [
-    ...checkBranches(task, 'allOf'),
-    ...checkBranches(task, 'anyOf'),
-    ...checkBranches(task, 'oneOf'),
-  ];
-}
+  private checkBranches(target: SchemaTarget): ValidationError[] {
+    return COMBINATORS.flatMap((keyword) => {
+      const branches = target.schema[keyword];
+      if (!isArrayValue(branches)) return [];
+      const passing = branches.filter((branch) => this.passes(target, branch)).length;
+      if (isSatisfied(keyword, passing, branches.length)) return [];
+      return [fault(target, keyword, `${passing.toString()}/${branches.length.toString()}`)];
+    });
+  }
 
-function checkBranches(task: Task, keyword: string): ValidationError[] {
-  const branches = task.schema[keyword];
-  if (!isArrayValue(branches)) return [];
-  const passing = branches.filter((branch) => validateSchema(task.value, branch, 1).isValid).length;
-  if (isSatisfied(keyword, passing, branches.length)) return [];
-  return [fault(task, keyword, `${passing.toString()}/${branches.length.toString()}`)];
+  private checkNot(target: SchemaTarget): ValidationError[] {
+    return this.passes(target, target.schema['not']) ? [fault(target, 'not', '')] : [];
+  }
+
+  private checkCondition(target: SchemaTarget): ValidationError[] {
+    const keyword = this.passes(target, target.schema['if']) ? 'then' : 'else';
+    const branch = target.schema[keyword];
+    if (branch === undefined || this.passes(target, branch)) return [];
+    return [fault(target, keyword, '')];
+  }
+
+  private passes(target: SchemaTarget, branch: unknown): boolean {
+    if (!isPlainRecord(branch)) return branch !== false;
+    const values = this.active.get(branch) ?? new Set();
+    if (values.has(target.value) || this.branchDepth >= MAX_BRANCH_DEPTH) {
+      throw new DocumentFailure('schema-recursion');
+    }
+    this.active.set(branch, values.add(target.value));
+    this.branchDepth += 1;
+    const isValid = this.findErrors({ value: target.value, schema: branch, link: null }, 1);
+    this.branchDepth -= 1;
+    values.delete(target.value);
+    return isValid.length === 0;
+  }
 }
 
 function isSatisfied(keyword: string, passing: number, total: number): boolean {
@@ -208,40 +138,72 @@ function isSatisfied(keyword: string, passing: number, total: number): boolean {
   return passing > 0;
 }
 
-function childTasks(task: Task): Task[] {
-  if (isArrayValue(task.value)) return itemTasks(task, task.value);
-  if (isPlainRecord(task.value)) return propertyTasks(task, task.value);
+function checkAdditional(target: SchemaTarget): ValidationError[] {
+  const { schema, value } = target;
+  if (schema['additionalProperties'] !== false || !isPlainRecord(value)) return [];
+  return Object.keys(value)
+    .filter((key) => !isDeclared(schema, key))
+    .map((key) => fault(target, 'additionalProperties', key));
+}
+
+function childTargets(target: SchemaTarget): SchemaTarget[] {
+  if (isArrayValue(target.value)) return itemTargets(target, target.value);
+  if (isPlainRecord(target.value)) return propertyTargets(target, target.value);
   return [];
 }
 
-function itemTasks(task: Task, items: readonly unknown[]): Task[] {
-  const schema = task.schema['items'];
-  if (!isPlainRecord(schema)) return [];
-  return items.map((value, index) => ({
-    value,
-    schema,
-    link: { parent: task.link, key: null, index },
-  }));
+function itemTargets({ schema, link }: SchemaTarget, items: readonly unknown[]): SchemaTarget[] {
+  const { tuple, rest } = itemSchemas(schema);
+  if (tuple.length === 0 && !isPlainRecord(rest)) return [];
+  return items.flatMap((value, index) => {
+    const own = index < tuple.length ? tuple[index] : rest;
+    if (!isPlainRecord(own)) return [];
+    return [{ value, schema: own, link: { parent: link, key: null, index } }];
+  });
 }
 
-function propertyTasks(task: Task, record: Record<string, unknown>): Task[] {
-  const properties = toRecord(task.schema['properties']);
-  const extra = task.schema['additionalProperties'];
-  const tasks: Task[] = [];
+function itemSchemas(schema: JsonSchema): { tuple: readonly unknown[]; rest: unknown } {
+  const { items, prefixItems, additionalItems } = schema;
+  if (isArrayValue(items)) return { tuple: items, rest: additionalItems };
+  return { tuple: isArrayValue(prefixItems) ? prefixItems : [], rest: items };
+}
 
-  for (const key of Object.keys(record)) {
-    const schema = properties[key] ?? extra;
-    if (!isPlainRecord(schema)) continue;
-    tasks.push({ value: record[key], schema, link: { parent: task.link, key, index: null } });
-  }
+function propertyTargets(target: SchemaTarget, record: Record<string, unknown>): SchemaTarget[] {
+  const { schema, link } = target;
+  return Object.keys(record).flatMap((key) =>
+    propertySchemas(schema, key).map((own) => ({
+      value: record[key],
+      schema: own,
+      link: { parent: link, key, index: null },
+    })),
+  );
+}
 
-  return tasks;
+function propertySchemas(schema: JsonSchema, key: string): JsonSchema[] {
+  if (!isDeclared(schema, key)) return [schema['additionalProperties']].filter(isPlainRecord);
+  const patterns = toRecord(schema['patternProperties']);
+  return [
+    ownValue(toRecord(schema['properties']), key),
+    ...matchingPatterns(schema, key).map((pattern) => patterns[pattern]),
+  ].filter(isPlainRecord);
+}
+
+function isDeclared(schema: JsonSchema, key: string): boolean {
+  return (
+    Object.hasOwn(toRecord(schema['properties']), key) || matchingPatterns(schema, key).length > 0
+  );
+}
+
+function matchingPatterns(schema: JsonSchema, key: string): string[] {
+  const patterns = schema['patternProperties'];
+  if (!isPlainRecord(patterns)) return [];
+  return Object.keys(patterns).filter((pattern) => matchesPattern(pattern, key));
+}
+
+function ownValue(record: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
 function toRecord(value: unknown): Record<string, unknown> {
   return isPlainRecord(value) ? value : {};
-}
-
-function fault(task: Task, keyword: string, detail: string): ValidationError {
-  return { path: pathFrom(task.link), keyword, detail };
 }
