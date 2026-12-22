@@ -1,3 +1,4 @@
+import { measureBranches } from '../core/branches';
 import { childrenOf } from '../core/children';
 import { generateTypes } from '../core/codegen';
 import { analyzeConversion } from '../core/convert';
@@ -290,6 +291,13 @@ async function handleRequest(request: WorkerRequest): Promise<WorkerResponse> {
       return { id, ok: true, type: 'mock', result: runMock(request) };
     case 'stats':
       return { id, ok: true, type: 'stats', result: computeStats(requireMain()) };
+    case 'branches':
+      return {
+        id,
+        ok: true,
+        type: 'branches',
+        result: measureBranches(requireMain(), request.limit),
+      };
   }
 }
 

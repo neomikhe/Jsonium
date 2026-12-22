@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DocumentPane } from './components/DocumentPane';
+import { DocumentSummary } from './components/DocumentSummary';
 import type { PaneMode } from './lib/pane-mode';
 import { DropZone } from './components/DropZone';
 import { EditorPane } from './components/EditorPane';
-import { StatsPanel } from './components/StatsPanel';
-import { StatusBar } from './components/StatusBar';
 import { Tabs } from './components/Tabs';
 import { Toolbar } from './components/Toolbar';
 import { EDITOR_MAX_BYTES, INDENT_SPACES } from './core/limits';
@@ -13,7 +12,7 @@ import type { OutputFormat } from './lib/use-convert';
 import type { DiffResult } from './core/diff';
 import { locatePath } from './core/locate';
 import type { Span } from './core/locate';
-import type { DocumentStats, NodeSummary } from './core/types';
+import type { NodeSummary } from './core/types';
 import { formatBytes } from './lib/format';
 import { downloadText } from './lib/download';
 import { decodeShare, encodeShare } from './lib/share-url';
@@ -30,6 +29,7 @@ import { useDiff } from './lib/use-diff';
 import { useQuery } from './lib/use-query';
 import { useSearch } from './lib/use-search';
 import { useShortcuts } from './lib/use-shortcuts';
+import { useStats } from './lib/use-stats';
 import { useTabs } from './lib/use-tabs';
 import { useValidate } from './lib/use-validate';
 
@@ -43,7 +43,7 @@ export function App() {
   const editor = useEditorText(client, status, applyText);
   const search = useSearch(client, status.state === 'ready');
   const { hint, copyPath, copyValue, copyText, notify } = useNodeActions(client);
-  const [stats, setStats] = useState<DocumentStats | null>(null);
+  const { report, request: requestStats } = useStats(client, root);
   const tabs = useTabs(status, editor.text);
   const [reveal, setReveal] = useState<Span | null>(null);
   const sharedRef = useRef(false);
@@ -54,10 +54,6 @@ export function App() {
   const validateState = useValidate(client, status);
 
   useEffect(() => {
-    setStats(null);
-  }, [root]);
-
-  useEffect(() => {
     if (sharedRef.current) return;
     const shared = decodeShare(window.location.hash);
     if (shared === null) return;
@@ -65,15 +61,6 @@ export function App() {
     editor.loadText(shared);
     void applyText(shared, messages.sharedName);
   }, [editor, applyText, messages]);
-
-  const requestStats = useCallback(() => {
-    void client
-      .stats()
-      .then(setStats)
-      .catch(() => {
-        setStats(null);
-      });
-  }, [client]);
 
   const handleFile = useCallback(
     (file: File) => {
@@ -154,6 +141,14 @@ export function App() {
     [revealInTree, search],
   );
 
+  const revealBranch = useCallback(
+    (path: string) => {
+      setMode('tree');
+      revealInTreeAndClearSearch(path);
+    },
+    [revealInTreeAndClearSearch],
+  );
+
   const exportDiff = useCallback((result: DiffResult) => {
     downloadText(JSON.stringify(result, null, INDENT_SPACES), 'jsonium-diff.json');
   }, []);
@@ -218,17 +213,16 @@ export function App() {
         />
 
         {status.state === 'ready' && (
-          <StatusBar
+          <DocumentSummary
             name={status.name}
             result={status.result}
-            stats={stats}
+            report={report}
             onRequestStats={requestStats}
+            onRevealBranch={revealBranch}
           />
         )}
 
         {tabs.hasFailed && <p className="notice notice--slim">{messages.storageUnavailable}</p>}
-
-        {stats !== null && <StatsPanel stats={stats} />}
 
         {!editor.isEditable && (
           <p className="notice notice--slim">{messages.oversize(formatBytes(EDITOR_MAX_BYTES))}</p>

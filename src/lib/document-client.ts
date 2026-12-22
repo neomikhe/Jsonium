@@ -1,3 +1,4 @@
+import type { BranchReport } from '../core/branches';
 import type { Language } from '../core/codegen';
 import type { ConvertFormat, ConvertOutput } from '../core/convert';
 import type { DiffOptions, DiffResult } from '../core/diff';
@@ -150,6 +151,10 @@ export class DocumentClient {
 
   stats(): Promise<DocumentStats> {
     return this.send<DocumentStats>((id) => ({ id, type: 'stats' }));
+  }
+
+  branches(limit: number): Promise<BranchReport> {
+    return this.send<BranchReport>((id) => ({ id, type: 'branches', limit }));
   }
 
   get isUsable(): boolean {

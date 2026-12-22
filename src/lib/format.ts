@@ -3,6 +3,7 @@ import { BYTES_PER_UNIT } from '../core/limits';
 const UNITS = ['B', 'KB', 'MB', 'GB'] as const;
 const MS_PER_SECOND = 1000;
 const DECIMALS = 1;
+const FULL_PERCENT = 100;
 
 export function formatBytes(bytes: number): string {
   let size = bytes;
@@ -18,6 +19,10 @@ export function formatBytes(bytes: number): string {
 export function formatDuration(milliseconds: number): string {
   if (milliseconds < MS_PER_SECOND) return `${milliseconds.toFixed(0)} ms`;
   return `${(milliseconds / MS_PER_SECOND).toFixed(DECIMALS)} s`;
+}
+
+export function formatPercent(share: number): string {
+  return `${(share * FULL_PERCENT).toFixed(DECIMALS)}%`;
 }
 
 export function formatCount(value: number): string {

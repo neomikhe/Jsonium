@@ -44,6 +44,7 @@ export interface Messages {
   scan: string;
   computeStats: string;
   types: string;
+  branchSizes: string;
   kind: Record<JsonKind, string>;
 
   documentView: string;
@@ -161,6 +162,7 @@ const ES: Messages = {
   scan: 'scan',
   computeStats: 'Calcular estadísticas',
   types: 'Tipos',
+  branchSizes: 'Tamaño por rama',
   kind: {
     object: 'objetos',
     array: 'arrays',
@@ -361,6 +363,7 @@ const EN: Messages = {
   scan: 'scan',
   computeStats: 'Compute statistics',
   types: 'Types',
+  branchSizes: 'Size by branch',
   kind: {
     object: 'objects',
     array: 'arrays',

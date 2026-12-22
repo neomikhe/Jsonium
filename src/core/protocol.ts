@@ -1,3 +1,4 @@
+import type { BranchReport } from './branches';
 import type { Language } from './codegen';
 import type { ConvertFormat, ConvertOutput } from './convert';
 import type { DiffOptions, DiffResult } from './diff';
@@ -34,7 +35,8 @@ export type WorkerRequest =
   | { id: number; type: 'validate'; file: File; limit: number }
   | { id: number; type: 'codegen'; language: Language }
   | { id: number; type: 'mock'; count: number }
-  | { id: number; type: 'stats' };
+  | { id: number; type: 'stats' }
+  | { id: number; type: 'branches'; limit: number };
 
 export interface CompareResult {
   parseMs: number;
@@ -64,6 +66,7 @@ export type WorkerResponse =
   | { id: number; ok: true; type: 'codegen'; result: string }
   | { id: number; ok: true; type: 'mock'; result: string }
   | { id: number; ok: true; type: 'stats'; result: DocumentStats }
+  | { id: number; ok: true; type: 'branches'; result: BranchReport }
   | { id: number; ok: false; error: string };
 
 const REQUEST_TYPES: ReadonlySet<string> = new Set<RequestType>([
@@ -91,6 +94,7 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set<RequestType>([
   'codegen',
   'mock',
   'stats',
+  'branches',
 ]);
 
 export function isWorkerRequest(value: unknown): value is WorkerRequest {

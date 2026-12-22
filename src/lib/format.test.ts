@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatCount, formatDuration } from './format';
+import { formatBytes, formatCount, formatDuration, formatPercent } from './format';
 
 describe('formatBytes', () => {
   it('usa la unidad mas legible', () => {
@@ -13,6 +13,13 @@ describe('formatDuration', () => {
   it('cambia a segundos por encima de 1000 ms', () => {
     expect(formatDuration(250)).toBe('250 ms');
     expect(formatDuration(4200)).toBe('4.2 s');
+  });
+});
+
+describe('formatPercent', () => {
+  it('convierte una fraccion en porcentaje', () => {
+    expect(formatPercent(0.1234)).toBe('12.3%');
+    expect(formatPercent(1)).toBe('100.0%');
   });
 });
 

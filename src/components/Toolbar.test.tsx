@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import type { BranchReport } from '../core/branches';
 import { CATALOGUE, MessagesContext } from '../lib/i18n';
 import type { Locale } from '../lib/i18n';
 import { StatsPanel } from './StatsPanel';
@@ -81,6 +82,8 @@ describe('Toolbar', () => {
   });
 });
 
+const NO_SIZES: BranchReport = { branches: [], hiddenCount: 0 };
+
 describe('StatsPanel', () => {
   afterEach(() => {
     cleanup();
@@ -91,11 +94,15 @@ describe('StatsPanel', () => {
       inLocale(
         'es',
         <StatsPanel
-          stats={{
-            nodes: 10,
-            maxDepth: 3,
-            scanMs: 1,
-            kinds: { object: 2, array: 1, string: 4, number: 2, boolean: 1, null: 0 },
+          onReveal={vi.fn()}
+          report={{
+            stats: {
+              nodes: 10,
+              maxDepth: 3,
+              scanMs: 1,
+              kinds: { object: 2, array: 1, string: 4, number: 2, boolean: 1, null: 0 },
+            },
+            sizes: NO_SIZES,
           }}
         />,
       ),
@@ -112,11 +119,15 @@ describe('StatsPanel', () => {
       inLocale(
         'es',
         <StatsPanel
-          stats={{
-            nodes: 10,
-            maxDepth: 1,
-            scanMs: 1,
-            kinds: { object: 1, array: 0, string: 10, number: 0, boolean: 0, null: 0 },
+          onReveal={vi.fn()}
+          report={{
+            stats: {
+              nodes: 10,
+              maxDepth: 1,
+              scanMs: 1,
+              kinds: { object: 1, array: 0, string: 10, number: 0, boolean: 0, null: 0 },
+            },
+            sizes: NO_SIZES,
           }}
         />,
       ),
@@ -127,5 +138,22 @@ describe('StatsPanel', () => {
     );
     expect(fills).toContain('100%');
     expect(fills).toContain('0%');
+  });
+
+  it('muestra el tamaño de cada rama y lleva a ella', () => {
+    const onReveal = vi.fn();
+    const sizes: BranchReport = {
+      branches: [{ path: '$.items', kind: 'array', chars: 2048, share: 0.8 }],
+      hiddenCount: 3,
+    };
+    const kinds = { object: 1, array: 1, string: 0, number: 0, boolean: 0, null: 0 };
+    const stats = { nodes: 2, maxDepth: 1, scanMs: 1, kinds };
+    render(inLocale('es', <StatsPanel onReveal={onReveal} report={{ stats, sizes }} />));
+
+    fireEvent.click(screen.getByText('$.items'));
+
+    expect(onReveal).toHaveBeenCalledWith('$.items');
+    expect(screen.getByText('2.0 KB · 80.0%')).toBeDefined();
+    expect(screen.getByText('3 más')).toBeDefined();
   });
 });
