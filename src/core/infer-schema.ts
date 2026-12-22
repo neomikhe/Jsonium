@@ -1,10 +1,8 @@
-import { isArrayValue, isPlainRecord, kindOf } from './json-value';
+import { countChildren, isArrayValue, isPlainRecord, kindOf } from './json-value';
 import { pushReversed } from './stack';
 import type { JsonKind } from './types';
 
 const SCHEMA_URL = 'http://json-schema.org/draft-07/schema#';
-const ROOT = '$';
-const ITEM = '[]';
 const MAX_DEPTH = 64;
 const MAX_SHAPES = 5000;
 
@@ -17,134 +15,117 @@ export interface InferResult {
 }
 
 interface Shape {
-  self: string;
-  parent: string | null;
-  key: string | null;
-  isItem: boolean;
   kinds: Set<JsonKind>;
   count: number;
   objectCount: number;
+  item: Shape | null;
+  properties: Map<string, Shape>;
 }
 
 interface Frame {
   value: unknown;
-  shape: Omit<Shape, 'kinds' | 'count' | 'objectCount'>;
+  shape: Shape;
   depth: number;
 }
 
 export function inferSchema(root: unknown): InferResult {
   const startedAt = performance.now();
-  const shapes = new Map<string, Shape>();
-  const stack: Frame[] = [
-    { value: root, shape: { self: ROOT, parent: null, key: null, isItem: false }, depth: 0 },
-  ];
-  let isTruncated = false;
+  const inference = new Inference();
+  const schema = inference.run(root);
+  return {
+    schema: { $schema: SCHEMA_URL, ...schema },
+    isTruncated: inference.isTruncated,
+    scanMs: performance.now() - startedAt,
+  };
+}
 
-  while (stack.length > 0) {
-    const frame = stack.pop();
-    if (frame === undefined) break;
-    record(shapes, frame);
-    if (frame.depth >= MAX_DEPTH || shapes.size >= MAX_SHAPES) {
-      isTruncated = true;
-      continue;
+class Inference {
+  isTruncated = false;
+  private readonly shapes: Shape[] = [];
+
+  run(root: unknown): JsonSchema {
+    const rootShape = this.createShape();
+    const stack: Frame[] = [{ value: root, shape: rootShape, depth: 0 }];
+    while (stack.length > 0) {
+      const frame = stack.pop();
+      if (frame === undefined) break;
+      record(frame);
+      if (frame.depth < MAX_DEPTH) pushReversed(stack, this.childFrames(frame));
+      else if (countChildren(frame.value) > 0) this.isTruncated = true;
     }
-    pushChildren(stack, frame);
+    return this.assemble(rootShape);
   }
 
-  return { schema: assemble(shapes), isTruncated, scanMs: performance.now() - startedAt };
-}
-
-function record(shapes: Map<string, Shape>, frame: Frame): void {
-  const existing = shapes.get(frame.shape.self) ?? blankShape(frame);
-  existing.kinds.add(kindOf(frame.value));
-  existing.count += 1;
-  if (isPlainRecord(frame.value)) existing.objectCount += 1;
-  shapes.set(frame.shape.self, existing);
-}
-
-function blankShape(frame: Frame): Shape {
-  return { ...frame.shape, kinds: new Set<JsonKind>(), count: 0, objectCount: 0 };
-}
-
-function pushChildren(stack: Frame[], frame: Frame): void {
-  const depth = frame.depth + 1;
-  const parent = frame.shape.self;
-
-  if (isArrayValue(frame.value)) {
-    const shape = { self: `${parent}${ITEM}`, parent, key: null, isItem: true };
-    pushReversed(
-      stack,
-      frame.value.map((item) => ({ value: item, shape, depth })),
-    );
-    return;
+  private childFrames({ value, shape, depth }: Frame): Frame[] {
+    if (isArrayValue(value)) {
+      const item = value.length === 0 ? null : (shape.item ??= this.nextShape());
+      if (item === null) return [];
+      return value.map((entry) => ({ value: entry, shape: item, depth: depth + 1 }));
+    }
+    if (!isPlainRecord(value)) return [];
+    return Object.keys(value).flatMap((key) => {
+      const property = this.propertyShape(shape, key);
+      return property === null ? [] : [{ value: value[key], shape: property, depth: depth + 1 }];
+    });
   }
 
-  if (!isPlainRecord(frame.value)) return;
-  const entries = frame.value;
-  pushReversed(
-    stack,
-    Object.keys(entries).map((key) => ({
-      value: entries[key],
-      shape: { self: `${parent}.${key}`, parent, key, isItem: false },
-      depth,
-    })),
-  );
-}
-
-function assemble(shapes: Map<string, Shape>): JsonSchema {
-  const children = groupByParent(shapes);
-  const built = new Map<string, JsonSchema>();
-  for (const shape of byDepthDescending(shapes)) {
-    built.set(shape.self, schemaFor(shape, children.get(shape.self) ?? [], built));
+  private propertyShape(shape: Shape, key: string): Shape | null {
+    const known = shape.properties.get(key);
+    if (known !== undefined) return known;
+    const created = this.nextShape();
+    if (created !== null) shape.properties.set(key, created);
+    return created;
   }
-  return { $schema: SCHEMA_URL, ...(built.get(ROOT) ?? {}) };
-}
 
-function groupByParent(shapes: Map<string, Shape>): Map<string, Shape[]> {
-  const grouped = new Map<string, Shape[]>();
-  for (const shape of shapes.values()) {
-    if (shape.parent === null) continue;
-    const siblings = grouped.get(shape.parent) ?? [];
-    siblings.push(shape);
-    grouped.set(shape.parent, siblings);
+  private nextShape(): Shape | null {
+    if (this.shapes.length < MAX_SHAPES) return this.createShape();
+    this.isTruncated = true;
+    return null;
   }
-  return grouped;
+
+  private createShape(): Shape {
+    const shape: Shape = {
+      kinds: new Set(),
+      count: 0,
+      objectCount: 0,
+      item: null,
+      properties: new Map(),
+    };
+    this.shapes.push(shape);
+    return shape;
+  }
+
+  // Cada forma se crea después de su contenedor: al revés, los hijos ya están construidos
+  private assemble(root: Shape): JsonSchema {
+    const built = new Map<Shape, JsonSchema>();
+    for (const shape of this.shapes.toReversed()) built.set(shape, schemaFor(shape, built));
+    return built.get(root) ?? {};
+  }
 }
 
-function byDepthDescending(shapes: Map<string, Shape>): Shape[] {
-  return [...shapes.values()].sort((left, right) => depthOf(right.self) - depthOf(left.self));
+function record({ value, shape }: Frame): void {
+  shape.kinds.add(kindOf(value));
+  shape.count += 1;
+  if (isPlainRecord(value)) shape.objectCount += 1;
 }
 
-function depthOf(self: string): number {
-  return self.split('.').length + self.split(ITEM).length;
-}
-
-function schemaFor(
-  shape: Shape,
-  children: readonly Shape[],
-  built: Map<string, JsonSchema>,
-): JsonSchema {
+function schemaFor(shape: Shape, built: ReadonlyMap<Shape, JsonSchema>): JsonSchema {
   const schema: JsonSchema = { type: typeOf(shape.kinds) };
-  const item = children.find((child) => child.isItem);
-  if (item !== undefined) schema['items'] = built.get(item.self) ?? {};
+  if (shape.item !== null) schema['items'] = built.get(shape.item) ?? {};
+  if (shape.properties.size === 0) return schema;
 
-  const named = children.filter((child) => child.key !== null);
-  if (named.length === 0) return schema;
-
+  const properties = [...shape.properties];
   schema['properties'] = Object.fromEntries(
-    named.map((child) => [child.key, built.get(child.self) ?? {}]),
+    properties.map(([key, property]) => [key, built.get(property) ?? {}]),
   );
-  const required = named.filter((child) => child.count === shape.objectCount).map((c) => c.key);
+  const required = properties
+    .filter(([, property]) => property.count === shape.objectCount)
+    .map(([key]) => key);
   if (required.length > 0) schema['required'] = required;
   return schema;
 }
 
 function typeOf(kinds: ReadonlySet<JsonKind>): string | string[] {
-  const names = [...kinds].map(schemaType).sort();
+  const names = [...kinds].sort();
   return names.length === 1 ? (names[0] ?? 'null') : names;
-}
-
-function schemaType(kind: JsonKind): string {
-  if (kind === 'number') return 'number';
-  return kind;
 }

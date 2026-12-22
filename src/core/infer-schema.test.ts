@@ -93,6 +93,22 @@ describe('inferSchema: robustez', () => {
     expect(Object.prototype).not.toHaveProperty('polluted');
   });
 
+  it('no confunde una clave con puntos con un objeto anidado', () => {
+    const schema = schemaOf({ 'a.b': 1, a: { b: 'x' }, '[]': true });
+    expect(schema['properties']).toEqual({
+      'a.b': { type: 'number' },
+      a: { type: 'object', properties: { b: { type: 'string' } }, required: ['b'] },
+      '[]': { type: 'boolean' },
+    });
+  });
+
+  it('corta los documentos con demasiadas claves distintas y lo senala', () => {
+    const wide = Object.fromEntries(Array.from({ length: 6000 }, (_, i) => [`k${i}`, i]));
+    const result = inferSchema(wide);
+    expect(result.isTruncated).toBe(true);
+    expect(Object.keys(result.schema['properties'] as object).length).toBeLessThan(5001);
+  });
+
   it('corta el anidamiento profundo y lo senala', () => {
     let deep: unknown = 1;
     for (let level = 0; level < 500; level += 1) deep = { next: deep };
