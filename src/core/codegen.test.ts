@@ -257,3 +257,9 @@ describe('codegen: casos limite', () => {
     expect(Object.prototype).not.toHaveProperty('polluted');
   });
 });
+
+describe('codegen: caracteres que alteran la lectura', () => {
+  it.each(LANGUAGES)('escapa los controles bidireccionales en %s', (language) => {
+    expect(typesFor({ 'nivel\u202eadmin': 1 }, language)).not.toContain('\u202e');
+  });
+});

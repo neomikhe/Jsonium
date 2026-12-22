@@ -2,7 +2,7 @@ const SEPARATORS = /[^\p{L}\p{Nd}]+/u;
 const HUMPS = /(\p{Ll}|\p{Nd})(?=\p{Lu})|(\p{Lu})(?=\p{Lu}\p{Ll})/gu;
 const LEADING_CAPITALS = /^\p{Lu}+(?=\p{Lu}\p{Ll}|$)|^\p{Lu}/u;
 const STARTS_WITH_DIGIT = /^\p{Nd}/u;
-const UNPRINTABLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/gu;
+const UNPRINTABLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu;
 const HEX_RADIX = 16;
 const HEX_DIGITS = 4;
 const FALLBACK_NAME = 'field';
