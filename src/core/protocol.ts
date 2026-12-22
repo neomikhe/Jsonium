@@ -18,6 +18,7 @@ export type WorkerRequest =
   | { id: number; type: 'trail'; path: string }
   | { id: number; type: 'serialize'; options: SerializeOptions }
   | { id: number; type: 'repair'; text: string }
+  | { id: number; type: 'escape' | 'unescape'; text: string }
   | { id: number; type: 'path'; nodeId: NodeId }
   | { id: number; type: 'value'; nodeId: NodeId }
   | { id: number; type: 'search'; query: string; limit: number }
@@ -42,11 +43,13 @@ export interface CompareResult {
 
 export type RequestType = WorkerRequest['type'];
 
+type TextResultType = 'serialize' | 'escape' | 'unescape' | 'path' | 'value';
+
 export type WorkerResponse =
   | { id: number; ok: true; type: 'parseFile' | 'parseText'; result: ParseResult }
   | { id: number; ok: true; type: 'children'; result: NodeSummary[] }
   | { id: number; ok: true; type: 'trail'; result: TrailStep[] | null }
-  | { id: number; ok: true; type: 'serialize' | 'path' | 'value'; result: string }
+  | { id: number; ok: true; type: TextResultType; result: string }
   | { id: number; ok: true; type: 'repair'; result: RepairResult }
   | { id: number; ok: true; type: 'search'; result: SearchResult }
   | { id: number; ok: true; type: 'compareFile' | 'compareText'; result: CompareResult }
@@ -70,6 +73,8 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set<RequestType>([
   'trail',
   'serialize',
   'repair',
+  'escape',
+  'unescape',
   'path',
   'value',
   'search',

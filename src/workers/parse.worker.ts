@@ -4,6 +4,7 @@ import { analyzeConversion } from '../core/convert';
 import type { ConvertOutput } from '../core/convert';
 import { diff } from '../core/diff';
 import { messageOf } from '../core/error-message';
+import { escapeText, unescapeText } from '../core/escape';
 import { DocumentFailure } from '../core/failure';
 import { inferSchema } from '../core/infer-schema';
 import type { JqOutput } from '../core/jq-engine';
@@ -261,6 +262,10 @@ async function handleRequest(request: WorkerRequest): Promise<WorkerResponse> {
       return { id, ok: true, type: 'serialize', result: serializeDocument(request) };
     case 'repair':
       return { id, ok: true, type: 'repair', result: repair(request.text) };
+    case 'escape':
+      return { id, ok: true, type: 'escape', result: escapeText(request.text) };
+    case 'unescape':
+      return { id, ok: true, type: 'unescape', result: unescapeText(request.text) };
     case 'path':
       return { id, ok: true, type: 'path', result: nodePath(request.nodeId) };
     case 'value':

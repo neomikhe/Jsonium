@@ -208,9 +208,12 @@ export function App() {
 
         <Toolbar
           isDisabled={!canEdit}
+          canUnescape={editor.canUnescape}
           onFormat={format}
           onMinify={minify}
           onSortKeys={sortKeys}
+          onEscape={editor.escapeText}
+          onUnescape={editor.unescapeText}
           onShare={share}
         />
 

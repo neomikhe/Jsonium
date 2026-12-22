@@ -19,6 +19,10 @@ export interface Messages {
   format: string;
   minify: string;
   sortKeys: string;
+  escape: string;
+  escapeHint: string;
+  unescape: string;
+  unescapeHint: string;
   shareLink: string;
   shareLinkHint: string;
   shortcut: (key: string) => string;
@@ -132,6 +136,10 @@ const ES: Messages = {
   format: 'Formatear',
   minify: 'Minificar',
   sortKeys: 'Ordenar claves',
+  escape: 'Escapar',
+  escapeHint: 'Convierte el documento en una cadena JSON',
+  unescape: 'Desescapar',
+  unescapeHint: 'Recupera el documento guardado dentro de una cadena JSON',
   shareLink: 'Compartir enlace',
   shareLinkHint: 'El enlace lleva el documento en el fragmento, que nunca llega al servidor',
   shortcut: (key) => `Ctrl/Cmd + Shift + ${key}`,
@@ -269,6 +277,7 @@ const ES: Messages = {
     'compare-missing': 'Falta el documento con el que comparar',
     'node-unknown': 'Nodo desconocido',
     'value-too-large': 'El valor supera el límite permitido para copiarlo',
+    'unescape-invalid': 'El texto no es una cadena JSON escapada',
     'toml-root': 'TOML exige un objeto en la raíz',
     'csv-root': 'CSV necesita un array de filas en la raíz',
     'circular-reference':
@@ -327,6 +336,10 @@ const EN: Messages = {
   format: 'Format',
   minify: 'Minify',
   sortKeys: 'Sort keys',
+  escape: 'Escape',
+  escapeHint: 'Turns the document into a JSON string',
+  unescape: 'Unescape',
+  unescapeHint: 'Recovers the document stored inside a JSON string',
   shareLink: 'Share link',
   shareLinkHint: 'The link carries the document in the fragment, which never reaches a server',
   shortcut: (key) => `Ctrl/Cmd + Shift + ${key}`,
@@ -464,6 +477,7 @@ const EN: Messages = {
     'compare-missing': 'The document to compare against is missing',
     'node-unknown': 'Unknown node',
     'value-too-large': 'The value is past the limit allowed for copying',
+    'unescape-invalid': 'The text is not an escaped JSON string',
     'toml-root': 'TOML requires an object at the root',
     'csv-root': 'CSV needs an array of rows at the root',
     'circular-reference': 'The document has circular references and JSON cannot represent them',

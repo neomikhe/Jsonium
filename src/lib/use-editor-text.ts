@@ -15,10 +15,13 @@ interface EditorTextState {
   fixes: readonly RepairFix[];
   isEditable: boolean;
   canRepair: boolean;
+  canUnescape: boolean;
   handleChange: (next: string) => void;
   loadText: (next: string) => void;
   applyOptions: (options: SerializeOptions) => void;
   applyRepair: () => void;
+  escapeText: () => void;
+  unescapeText: () => void;
 }
 
 export function useEditorText(
@@ -65,6 +68,31 @@ export function useEditorText(
       });
   }, [client, text, applyText]);
 
+  const rewrite = useCallback(
+    (transform: Promise<string>) => {
+      void transform
+        .then(async (next) => {
+          setText(next);
+          setFixes([]);
+          await applyText(next);
+          setError(null);
+        })
+        .catch((cause: unknown) => {
+          if (isCancelled(cause)) return;
+          setError(messageOf(cause));
+        });
+    },
+    [applyText],
+  );
+
+  const escapeText = useCallback(() => {
+    rewrite(client.escape(text));
+  }, [client, text, rewrite]);
+
+  const unescapeText = useCallback(() => {
+    rewrite(client.unescape(text));
+  }, [client, text, rewrite]);
+
   useEffect(() => {
     if (status.state !== 'ready' || status.origin !== 'file') return;
     setFixes([]);
@@ -102,7 +130,8 @@ export function useEditorText(
     if (timerRef.current !== null) clearTimeout(timerRef.current);
   }, []);
 
-  const canRepair = error !== null && isEditable && text.trim() !== '';
+  const canUnescape = isEditable && text.trim() !== '';
+  const canRepair = error !== null && canUnescape;
 
   return {
     text,
@@ -110,10 +139,13 @@ export function useEditorText(
     fixes,
     isEditable,
     canRepair,
+    canUnescape,
     handleChange,
     loadText,
     applyOptions,
     applyRepair,
+    escapeText,
+    unescapeText,
   };
 }
 

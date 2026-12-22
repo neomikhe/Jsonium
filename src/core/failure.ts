@@ -6,6 +6,7 @@ export const FAILURE_CODES = [
   'compare-missing',
   'node-unknown',
   'value-too-large',
+  'unescape-invalid',
   'toml-root',
   'csv-root',
   'circular-reference',

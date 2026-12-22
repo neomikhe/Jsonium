@@ -80,6 +80,14 @@ export class DocumentClient {
     return this.send<RepairResult>((id) => ({ id, type: 'repair', text }));
   }
 
+  escape(text: string): Promise<string> {
+    return this.send<string>((id) => ({ id, type: 'escape', text }));
+  }
+
+  unescape(text: string): Promise<string> {
+    return this.send<string>((id) => ({ id, type: 'unescape', text }));
+  }
+
   path(nodeId: NodeId): Promise<string> {
     return this.send<string>((id) => ({ id, type: 'path', nodeId }));
   }

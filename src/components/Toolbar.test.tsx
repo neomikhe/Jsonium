@@ -16,6 +16,8 @@ function handlers() {
     onFormat: vi.fn(),
     onMinify: vi.fn(),
     onSortKeys: vi.fn(),
+    onEscape: vi.fn(),
+    onUnescape: vi.fn(),
     onShare: vi.fn(),
   };
 }
@@ -27,22 +29,35 @@ describe('Toolbar', () => {
 
   it('llama al manejador de cada accion', () => {
     const spies = handlers();
-    render(inLocale('es', <Toolbar isDisabled={false} {...spies} />));
+    render(inLocale('es', <Toolbar isDisabled={false} canUnescape {...spies} />));
 
     fireEvent.click(screen.getByText('Formatear'));
     fireEvent.click(screen.getByText('Minificar'));
     fireEvent.click(screen.getByText('Ordenar claves'));
+    fireEvent.click(screen.getByText('Escapar'));
+    fireEvent.click(screen.getByText('Desescapar'));
     fireEvent.click(screen.getByText('Compartir enlace'));
 
     expect(spies.onFormat).toHaveBeenCalledOnce();
     expect(spies.onMinify).toHaveBeenCalledOnce();
     expect(spies.onSortKeys).toHaveBeenCalledOnce();
+    expect(spies.onEscape).toHaveBeenCalledOnce();
+    expect(spies.onUnescape).toHaveBeenCalledOnce();
     expect(spies.onShare).toHaveBeenCalledOnce();
+  });
+
+  it('permite desescapar aunque el texto no sea todavia un documento', () => {
+    const spies = handlers();
+    render(inLocale('es', <Toolbar isDisabled canUnescape {...spies} />));
+
+    fireEvent.click(screen.getByText('Desescapar'));
+
+    expect(spies.onUnescape).toHaveBeenCalledOnce();
   });
 
   it('deshabilitado no dispara nada', () => {
     const spies = handlers();
-    render(inLocale('es', <Toolbar isDisabled {...spies} />));
+    render(inLocale('es', <Toolbar isDisabled canUnescape={false} {...spies} />));
 
     fireEvent.click(screen.getByText('Formatear'));
 
@@ -52,7 +67,7 @@ describe('Toolbar', () => {
 
   it('con el catalogo en ingles pinta las etiquetas en ingles', () => {
     const spies = handlers();
-    render(inLocale('en', <Toolbar isDisabled={false} {...spies} />));
+    render(inLocale('en', <Toolbar isDisabled={false} canUnescape {...spies} />));
 
     fireEvent.click(screen.getByText('Format'));
 
@@ -61,7 +76,7 @@ describe('Toolbar', () => {
   });
 
   it('anuncia los atajos en el titulo', () => {
-    render(inLocale('es', <Toolbar isDisabled={false} {...handlers()} />));
+    render(inLocale('es', <Toolbar isDisabled={false} canUnescape {...handlers()} />));
     expect(screen.getByText('Formatear').getAttribute('title')).toContain('Shift + F');
   });
 });
