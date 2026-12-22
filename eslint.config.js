@@ -4,7 +4,13 @@ import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
-const NETWORK_GLOBALS = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'].map((name) => ({
+const NETWORK_GLOBALS = [
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'EventSource',
+  'RTCPeerConnection',
+].map((name) => ({
   name,
   message: 'Jsonium no hace peticiones de red despues de la carga inicial.',
 }));
@@ -21,6 +27,15 @@ const FORBIDDEN_SYNTAX = [
   {
     selector: "MemberExpression[object.name='navigator'][property.name='sendBeacon']",
     message: 'Jsonium no envia telemetria.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='window'][callee.property.name='open']",
+    message: 'Abrir una URL puede sacar datos del navegador y la CSP no lo impide.',
+  },
+  {
+    selector:
+      "AssignmentExpression[left.property.name='location'], AssignmentExpression[left.object.property.name='location'], CallExpression[callee.object.property.name='location'][callee.property.name=/^(assign|replace)$/]",
+    message: 'Navegar a otra URL puede sacar datos del navegador y la CSP no lo impide.',
   },
   {
     selector: "AssignmentExpression[left.property.name='__proto__']",
