@@ -22,12 +22,6 @@ export function useJsonTree(client: DocumentClient, root: NodeSummary | null): J
   const [pages, setPages] = useState<Pages>(() => new Map());
   const [focused, setFocused] = useState<NodeId | null>(null);
 
-  useEffect(() => {
-    setExpanded(new Set<NodeId>());
-    setPages(new Map());
-    setFocused(null);
-  }, [root]);
-
   const loadPage = useCallback(
     (node: NodeSummary, offset: number) => {
       void client
@@ -41,6 +35,13 @@ export function useJsonTree(client: DocumentClient, root: NodeSummary | null): J
     },
     [client],
   );
+
+  useEffect(() => {
+    setPages(new Map());
+    setFocused(null);
+    setExpanded(new Set(root === null ? [] : [root.id]));
+    if (root !== null && root.childCount > 0) loadPage(root, 0);
+  }, [root, loadPage]);
 
   const toggle = useCallback(
     (node: NodeSummary) => {
