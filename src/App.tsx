@@ -38,7 +38,7 @@ import { useValidate } from './lib/use-validate';
 export function App() {
   const { messages, toggle: toggleLocale } = useLocale();
   const { theme, next: nextTheme, cycle: cycleTheme } = useTheme();
-  const { client, status, openFile, applyText } = useDocument();
+  const { client, status, openFile, applyText } = useDocument(messages.pastedName);
   const root = status.state === 'ready' ? status.result.root : null;
   const tree = useJsonTree(client, root);
   const { rows, expanded, focused, toggle, turnPage, revealPath: revealInTree } = tree;
@@ -56,7 +56,7 @@ export function App() {
 
   useSharedLink((shared) => {
     editor.loadText(shared);
-    void applyText(shared, messages.sharedName);
+    void applyText(shared, { name: messages.sharedName, origin: 'shared' });
   });
 
   const handleFile = useCallback(
@@ -167,7 +167,7 @@ export function App() {
         .then(async (stored) => {
           if (stored === null) return;
           loadText(stored.text);
-          await applyText(stored.text, stored.name);
+          await applyText(stored.text, { name: stored.name, origin: 'editor' });
         })
         .catch(() => {
           tabs.close(id);

@@ -30,6 +30,7 @@ export function useTabs(status: DocumentStatus, text: string): TabsState {
     setHasFailed(true);
   }, []);
   const openedRef = useRef(false);
+  const isForgottenRef = useRef(false);
   const lastRevisionRef = useRef(0);
 
   const refresh = useCallback(() => {
@@ -46,9 +47,16 @@ export function useTabs(status: DocumentStatus, text: string): TabsState {
       openedRef.current = false;
       return;
     }
-    if (status.origin !== 'file' && activeId !== null) return;
-    setActiveId(idForName(entries, status.name) ?? crypto.randomUUID());
+    const isSameDocument = activeId !== null || isForgottenRef.current;
+    if (status.origin === 'editor' && isSameDocument) return;
+    isForgottenRef.current = false;
+    const known = status.origin === 'shared' ? null : idForName(entries, status.name);
+    setActiveId(known ?? crypto.randomUUID());
   }, [status, activeId, entries]);
+
+  useEffect(() => {
+    if (text === '') isForgottenRef.current = false;
+  }, [text]);
 
   const isPersisted = status.state === 'ready' && status.result.bytes <= PERSIST_MAX_BYTES;
 
@@ -74,20 +82,29 @@ export function useTabs(status: DocumentStatus, text: string): TabsState {
     const stored = await loadDocument(id);
     if (stored === null) return null;
     openedRef.current = true;
+    isForgottenRef.current = false;
     setActiveId(id);
     return stored;
   }, []);
 
+  // Lo borrado no debe volver al disco con la siguiente edición: se olvida hasta abrir otro documento
+  const forgetActive = useCallback(() => {
+    isForgottenRef.current = true;
+    setActiveId(null);
+  }, []);
+
   const close = useCallback(
     (id: string) => {
+      if (id === activeId) forgetActive();
       void removeDocument(id).then(refresh).catch(fail);
     },
-    [refresh, fail],
+    [activeId, forgetActive, refresh, fail],
   );
 
   const clearAll = useCallback(() => {
+    forgetActive();
     void clearDocuments().then(refresh).catch(fail);
-  }, [refresh, fail]);
+  }, [forgetActive, refresh, fail]);
 
   return { entries, activeId, hasFailed, isPersisted, open, close, clearAll };
 }

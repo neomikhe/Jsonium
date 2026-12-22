@@ -24,7 +24,7 @@ describe('useDocument: ciclo de vida del cliente', () => {
   });
 
   it('tras el doble montaje de StrictMode el cliente sigue siendo usable', async () => {
-    const { result } = renderHook(() => useDocument(), { wrapper: StrictMode });
+    const { result } = renderHook(() => useDocument('pegado.json'), { wrapper: StrictMode });
 
     await waitFor(() => {
       expect(result.current.client.isUsable).toBe(true);
@@ -32,7 +32,7 @@ describe('useDocument: ciclo de vida del cliente', () => {
   });
 
   it('un cliente desechado deja de anunciarse como usable', async () => {
-    const { result } = renderHook(() => useDocument(), { wrapper: StrictMode });
+    const { result } = renderHook(() => useDocument('pegado.json'), { wrapper: StrictMode });
     await waitFor(() => {
       expect(result.current.client.isUsable).toBe(true);
     });
@@ -43,7 +43,9 @@ describe('useDocument: ciclo de vida del cliente', () => {
   });
 
   it('desmontar de verdad desecha el cliente vivo', async () => {
-    const { result, unmount } = renderHook(() => useDocument(), { wrapper: StrictMode });
+    const { result, unmount } = renderHook(() => useDocument('pegado.json'), {
+      wrapper: StrictMode,
+    });
     await waitFor(() => {
       expect(result.current.client.isUsable).toBe(true);
     });
@@ -55,7 +57,7 @@ describe('useDocument: ciclo de vida del cliente', () => {
   });
 
   it('sin StrictMode el cliente inicial es el que se usa', () => {
-    const { result } = renderHook(() => useDocument());
+    const { result } = renderHook(() => useDocument('pegado.json'));
     expect(result.current.client.isUsable).toBe(true);
   });
 });

@@ -5,9 +5,12 @@ import { formatOfFile } from '../core/file-format';
 import type { ParseResult } from '../core/types';
 import { DocumentClient } from './document-client';
 
-const PASTED_NAME = 'pegado.json';
+export type DocumentOrigin = 'file' | 'shared' | 'editor';
 
-export type DocumentOrigin = 'file' | 'editor';
+export interface OpenedText {
+  name: string;
+  origin: DocumentOrigin;
+}
 
 export type DocumentStatus =
   | { state: 'empty' }
@@ -15,7 +18,7 @@ export type DocumentStatus =
   | { state: 'ready'; name: string; origin: DocumentOrigin; revision: number; result: ParseResult }
   | { state: 'failed'; name: string; error: string };
 
-export function useDocument() {
+export function useDocument(pastedName: string) {
   const [client, setClient] = useState(() => new DocumentClient());
   const [status, setStatus] = useState<DocumentStatus>({ state: 'empty' });
   const revisionRef = useRef(0);
@@ -54,19 +57,19 @@ export function useDocument() {
   );
 
   const applyText = useCallback(
-    async (text: string, name?: string) => {
+    async (text: string, opened?: OpenedText) => {
       const result = await client.parseText(text);
       revisionRef.current += 1;
       const revision = revisionRef.current;
       setStatus((current) => ({
         state: 'ready',
-        name: name ?? (current.state === 'ready' ? current.name : PASTED_NAME),
-        origin: 'editor',
+        name: opened?.name ?? (current.state === 'ready' ? current.name : pastedName),
+        origin: opened?.origin ?? 'editor',
         revision,
         result,
       }));
     },
-    [client],
+    [client, pastedName],
   );
 
   return { client, status, openFile, applyText };

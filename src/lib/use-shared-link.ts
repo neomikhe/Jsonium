@@ -12,7 +12,10 @@ export function useSharedLink(onShared: (text: string) => void): void {
     let isActive = true;
     const openLink = () => {
       void decodeShare(window.location.hash).then((text) => {
-        if (isActive && text !== null) latest.current(text);
+        if (!isActive || text === null) return;
+        const { pathname, search } = window.location;
+        window.history.replaceState(null, '', `${pathname}${search}`);
+        latest.current(text);
       });
     };
     openLink();

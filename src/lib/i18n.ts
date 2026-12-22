@@ -133,6 +133,7 @@ export interface Messages {
   themeName: Record<Theme, string>;
   switchTheme: (next: string) => string;
   sharedName: string;
+  pastedName: string;
 }
 
 const ES: Messages = {
@@ -150,7 +151,7 @@ const ES: Messages = {
   unescape: 'Desescapar',
   unescapeHint: 'Recupera el documento guardado dentro de una cadena JSON',
   shareLink: 'Compartir enlace',
-  shareLinkHint: 'El enlace lleva el documento en el fragmento, que nunca llega al servidor',
+  shareLinkHint: 'El enlace contiene el documento entero: quien lo tenga podrá leerlo',
   shortcut: (key) => `Ctrl/Cmd + Shift + ${key}`,
 
   dropFile: 'Suelta un archivo JSON',
@@ -339,7 +340,8 @@ const ES: Messages = {
   valueCopied: 'Valor copiado al portapapeles',
   conversionCopied: 'Conversión copiada al portapapeles',
   resultCopied: 'Resultado copiado al portapapeles',
-  linkCopied: 'Enlace copiado. El fragmento nunca llega al servidor.',
+  linkCopied:
+    'Enlace copiado. Contiene el documento entero: compártelo solo con quien deba leerlo.',
   shareFailure: {
     empty: 'No hay nada que compartir',
     tooLarge: 'El documento es demasiado grande para caber en una URL',
@@ -349,6 +351,7 @@ const ES: Messages = {
   themeName: { system: 'del sistema', light: 'claro', dark: 'oscuro' },
   switchTheme: (next) => `Cambiar al tema ${next}`,
   sharedName: 'compartido.json',
+  pastedName: 'pegado.json',
 };
 
 const EN: Messages = {
@@ -366,7 +369,7 @@ const EN: Messages = {
   unescape: 'Unescape',
   unescapeHint: 'Recovers the document stored inside a JSON string',
   shareLink: 'Share link',
-  shareLinkHint: 'The link carries the document in the fragment, which never reaches a server',
+  shareLinkHint: 'The link contains the whole document: anyone who has it can read it',
   shortcut: (key) => `Ctrl/Cmd + Shift + ${key}`,
 
   dropFile: 'Drop a JSON file',
@@ -553,7 +556,8 @@ const EN: Messages = {
   valueCopied: 'Value copied to the clipboard',
   conversionCopied: 'Conversion copied to the clipboard',
   resultCopied: 'Result copied to the clipboard',
-  linkCopied: 'Link copied. The fragment never reaches a server.',
+  linkCopied:
+    'Link copied. It contains the whole document: send it only to people who may read it.',
   shareFailure: {
     empty: 'There is nothing to share',
     tooLarge: 'The document is too large to fit in a URL',
@@ -563,6 +567,7 @@ const EN: Messages = {
   themeName: { system: 'system', light: 'light', dark: 'dark' },
   switchTheme: (next) => `Switch to the ${next} theme`,
   sharedName: 'shared.json',
+  pastedName: 'pasted.json',
 };
 
 export const CATALOGUE: Record<Locale, Messages> = { es: ES, en: EN };

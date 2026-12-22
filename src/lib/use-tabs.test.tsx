@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 import 'fake-indexeddb/auto';
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ParseResult } from '../core/types';
-import { clearDocuments, listDocuments } from './document-store';
-import type { DocumentStatus } from './use-document';
+import { clearDocuments, listDocuments, loadDocument } from './document-store';
+import type { DocumentOrigin, DocumentStatus } from './use-document';
 import { useTabs } from './use-tabs';
 
 const WAIT = { timeout: 4000 };
@@ -19,7 +19,7 @@ function parseResult(): ParseResult {
 
 let nextRevision = 0;
 
-function readyStatus(name: string, origin: 'file' | 'editor'): DocumentStatus {
+function readyStatus(name: string, origin: DocumentOrigin): DocumentStatus {
   nextRevision += 1;
   return { state: 'ready', name, origin, revision: nextRevision, result: parseResult() };
 }
@@ -96,4 +96,46 @@ describe('useTabs', () => {
     expect(result.current.activeId).toBeNull();
     expect(await listDocuments()).toEqual([]);
   });
+
+  it('un enlace compartido nunca pisa el documento abierto', async () => {
+    const { result, rerender } = renderHook(({ status, text }) => useTabs(status, text), {
+      initialProps: { status: readyStatus('datos.json', 'file'), text: '{"a":1}' },
+    });
+    await waitFor(async () => {
+      expect(await listDocuments()).toHaveLength(1);
+    }, WAIT);
+    const own = result.current.activeId ?? '';
+
+    rerender({ status: readyStatus('compartido.json', 'shared'), text: '{"b":2}' });
+    await waitFor(async () => {
+      expect(await listDocuments()).toHaveLength(2);
+    }, WAIT);
+
+    expect((await loadDocument(own))?.text).toBe('{"a":1}');
+  });
+
+  it.each(['clearAll', 'close'] as const)(
+    '%s olvida el documento aunque se siga editando',
+    async (action) => {
+      const { result, rerender } = renderHook(({ status, text }) => useTabs(status, text), {
+        initialProps: { status: readyStatus('datos.json', 'file'), text: '{"token":1}' },
+      });
+      await waitFor(async () => {
+        expect(await listDocuments()).toHaveLength(1);
+      }, WAIT);
+
+      act(() => {
+        if (action === 'close') result.current.close(result.current.activeId ?? '');
+        else result.current.clearAll();
+      });
+      rerender({ status: readyStatus('datos.json', 'editor'), text: '{"token":2}' });
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      expect(await listDocuments()).toEqual([]);
+
+      rerender({ status: readyStatus('otro.json', 'file'), text: '{"b":1}' });
+      await waitFor(async () => {
+        expect((await listDocuments()).map((entry) => entry.name)).toEqual(['otro.json']);
+      }, WAIT);
+    },
+  );
 });

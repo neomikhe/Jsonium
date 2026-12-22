@@ -27,7 +27,7 @@ interface EditorTextState {
 export function useEditorText(
   client: DocumentClient,
   status: DocumentStatus,
-  applyText: (text: string, name?: string) => Promise<void>,
+  applyText: (text: string) => Promise<void>,
 ): EditorTextState {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
