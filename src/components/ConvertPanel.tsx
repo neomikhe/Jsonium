@@ -70,7 +70,7 @@ function ConvertBar(props: ConvertPanelProps) {
       ))}
       {format === 'mock' && <MockOptions mock={mock} />}
       {text !== '' && (
-        <>
+        <div className="convert__actions">
           <button
             type="button"
             className="convert__copy"
@@ -89,7 +89,7 @@ function ConvertBar(props: ConvertPanelProps) {
           >
             {messages.download}
           </button>
-        </>
+        </div>
       )}
     </div>
   );
@@ -148,7 +148,7 @@ function MockOptions({ mock }: { mock: MockState }) {
         <DropZone onFile={mock.setSchema} label={messages.mockFromSchema} isCompact />
       ) : (
         <span className="diff__key">
-          {messages.against(mock.schemaName)}
+          {messages.accordingTo(mock.schemaName)}
           <button
             type="button"
             className="diff__clear"

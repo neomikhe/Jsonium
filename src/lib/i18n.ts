@@ -35,6 +35,7 @@ export interface Messages {
   dropCompare: string;
   dropSchema: string;
   mockFromSchema: string;
+  accordingTo: (name: string) => string;
 
   recentDocuments: string;
   forget: (name: string) => string;
@@ -158,6 +159,7 @@ const ES: Messages = {
   dropCompare: 'Suelta el documento con el que comparar',
   dropSchema: 'Suelta un JSON Schema para validar',
   mockFromSchema: 'Usar un JSON Schema',
+  accordingTo: (name) => `según ${name}`,
 
   recentDocuments: 'Documentos recientes',
   forget: (name) => `Olvidar ${name}`,
@@ -373,6 +375,7 @@ const EN: Messages = {
   dropCompare: 'Drop the document to compare against',
   dropSchema: 'Drop a JSON Schema to validate against',
   mockFromSchema: 'Use a JSON Schema',
+  accordingTo: (name) => `from ${name}`,
 
   recentDocuments: 'Recent documents',
   forget: (name) => `Forget ${name}`,
