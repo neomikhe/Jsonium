@@ -1,3 +1,4 @@
+import { LANGUAGES } from '../core/codegen';
 import type { ConvertOutput } from '../core/convert';
 import type { OutputFormat } from '../lib/use-convert';
 import { CONVERT_PREVIEW_CHARS } from '../core/limits';
@@ -6,8 +7,8 @@ import { useMessages } from '../lib/i18n';
 import { describeFailure } from '../lib/describe-failure';
 
 const DATA_FORMATS: readonly OutputFormat[] = ['yaml', 'toml', 'csv', 'schema', 'mock'];
-const CODE_FORMATS: readonly OutputFormat[] = ['typescript', 'go', 'python', 'rust'];
-const LABELS: Record<string, string> = {
+const FORMATS: readonly OutputFormat[] = [...DATA_FORMATS, ...LANGUAGES];
+const LABELS: Record<OutputFormat, string> = {
   yaml: 'YAML',
   toml: 'TOML',
   csv: 'CSV',
@@ -17,6 +18,10 @@ const LABELS: Record<string, string> = {
   go: 'Go',
   python: 'Python',
   rust: 'Rust',
+  java: 'Java',
+  csharp: 'C#',
+  kotlin: 'Kotlin',
+  swift: 'Swift',
 };
 
 interface ConvertPanelProps {
@@ -56,7 +61,7 @@ function ConvertBar(props: ConvertPanelProps) {
 
   return (
     <div className="convert__bar">
-      {[...DATA_FORMATS, ...CODE_FORMATS].map((candidate) => (
+      {FORMATS.map((candidate) => (
         <button
           key={candidate}
           type="button"
@@ -65,7 +70,7 @@ function ConvertBar(props: ConvertPanelProps) {
             onFormatChange(candidate);
           }}
         >
-          {LABELS[candidate] ?? candidate}
+          {LABELS[candidate]}
         </button>
       ))}
       {format === 'mock' && <MockCount value={mockCount} onChange={onMockCountChange} />}

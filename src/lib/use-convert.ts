@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { LANGUAGES } from '../core/codegen';
 import type { Language } from '../core/codegen';
 import type { ConvertFormat, ConvertOutput } from '../core/convert';
 import { messageOf } from '../core/error-message';
@@ -11,9 +12,9 @@ import type { DocumentStatus } from './use-document';
 
 export type OutputFormat = ConvertFormat | 'schema' | 'mock' | Language;
 
-const LANGUAGES: ReadonlySet<string> = new Set<Language>(['typescript', 'go', 'python', 'rust']);
+const LANGUAGE_FORMATS: ReadonlySet<string> = new Set(LANGUAGES);
 
-const EXTENSIONS: Record<string, string> = {
+const EXTENSIONS: Record<OutputFormat, string> = {
   yaml: 'yaml',
   toml: 'toml',
   csv: 'csv',
@@ -23,10 +24,14 @@ const EXTENSIONS: Record<string, string> = {
   go: 'go',
   python: 'py',
   rust: 'rs',
+  java: 'java',
+  csharp: 'cs',
+  kotlin: 'kt',
+  swift: 'swift',
 };
 
 export function extensionFor(format: OutputFormat): string {
-  return EXTENSIONS[format] ?? 'txt';
+  return EXTENSIONS[format];
 }
 
 interface ConvertState {
@@ -88,7 +93,7 @@ function produce(
 ): Promise<ConvertOutput> {
   if (format === 'schema') return client.inferSchema().then(toSchemaOutput);
   if (format === 'mock') return client.mock(mockCount).then(toPlainOutput);
-  if (LANGUAGES.has(format)) return client.codegen(format as Language).then(toPlainOutput);
+  if (LANGUAGE_FORMATS.has(format)) return client.codegen(format as Language).then(toPlainOutput);
   return client.convert(format as ConvertFormat);
 }
 

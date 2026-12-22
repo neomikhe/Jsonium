@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { collectTypes, generateTypes } from './codegen';
+import { LANGUAGES, generateTypes } from './codegen';
+import type { Language } from './codegen';
+import { collectTypes } from './codegen-types';
 import { inferSchema } from './infer-schema';
 
-function typesFor(value: unknown, language: 'typescript' | 'go' | 'python' | 'rust'): string {
+function typesFor(value: unknown, language: Language): string {
   return generateTypes(inferSchema(value).schema, language);
 }
 
@@ -86,7 +88,151 @@ describe('codegen: Rust', () => {
   });
 });
 
+describe('codegen: Java', () => {
+  it('genera records y anota solo los nombres que cambian', () => {
+    const output = typesFor({ users: [{ full_name: 'Ada', id: 1 }] }, 'java');
+
+    expect(output).toContain('import java.util.List;');
+    expect(output).toContain('record User(');
+    expect(output).toContain('    @JsonProperty("full_name") String fullName,');
+    expect(output).toContain('    Double id\n) {}');
+  });
+});
+
+describe('codegen: C#', () => {
+  it('genera propiedades con su nombre original y marca las obligatorias', () => {
+    const output = typesFor(SAMPLE, 'csharp');
+
+    expect(output).toContain('[JsonPropertyName("fullName")]');
+    expect(output).toContain('public required string FullName { get; init; }');
+    expect(output).toContain('public string? Nickname { get; init; }');
+  });
+
+  it('una propiedad no puede llamarse como su clase', () => {
+    expect(typesFor({ item: { item: 1 } }, 'csharp')).toContain('double Item_ { get; init; }');
+  });
+});
+
+describe('codegen: Kotlin', () => {
+  it('genera data classes serializables con valores por defecto', () => {
+    const output = typesFor(SAMPLE, 'kotlin');
+
+    expect(output).toContain('@Serializable\ndata class Root(');
+    expect(output).toContain('val nickname: String? = null,');
+    expect(typesFor({ a$b: 1 }, 'kotlin')).toContain('@SerialName("a\\$b") val aB: Double,');
+  });
+});
+
+describe('codegen: Swift', () => {
+  it('solo declara CodingKeys si algun nombre cambia', () => {
+    expect(typesFor({ id: 1 }, 'swift')).not.toContain('CodingKeys');
+
+    const output = typesFor({ full_name: 'Ada', id: 1 }, 'swift');
+    expect(output).toContain('case fullName = "full_name"');
+    expect(output).toContain('        case id\n');
+  });
+
+  it('incluye JSONValue cuando hay valores de tipo desconocido', () => {
+    expect(typesFor({ v: null }, 'swift')).toContain('enum JSONValue: Codable');
+    expect(typesFor({ v: 1 }, 'swift')).not.toContain('JSONValue');
+  });
+});
+
+describe('codegen: nombres', () => {
+  it('conserva el nombre original cuando el campo cambia', () => {
+    expect(typesFor(SAMPLE, 'rust')).toContain('#[serde(rename = "fullName")]\n    pub full_name');
+    expect(typesFor(SAMPLE, 'python')).toContain('full_name: str  # "fullName"');
+  });
+
+  it('esquiva las palabras reservadas', () => {
+    const value = { type: 'x', class: 'y' };
+    expect(typesFor(value, 'rust')).toContain('#[serde(rename = "type")]\n    pub type_: String');
+    expect(typesFor(value, 'python')).toContain('class_: str  # "class"');
+    expect(typesFor(value, 'java')).toContain('@JsonProperty("class") String class_');
+  });
+
+  it('los nombres que empiezan por un digito siguen siendo identificadores', () => {
+    const value = { '2fa': { '1st': 1 } };
+    expect(typesFor(value, 'go')).toContain('X2fa Type2fa `json:"2fa"`');
+    expect(typesFor(value, 'rust')).toContain('pub _1st: f64,');
+  });
+
+  it('dos claves que se normalizan igual no chocan', () => {
+    const output = typesFor({ 'a-b': 1, a_b: 2 }, 'rust');
+    expect(output).toContain('pub a_b: f64,');
+    expect(output).toContain('pub a_b_: f64,');
+  });
+
+  it('un tipo no oculta a los del lenguaje', () => {
+    expect(typesFor({ string: { x: 1 } }, 'java')).toContain('record String2(');
+  });
+
+  it('trata las siglas como una sola palabra', () => {
+    const output = typesFor({ URLPath: 1, ID: 1, userID: 1 }, 'java');
+    expect(output).toContain('Double urlPath');
+    expect(output).toContain('Double id,');
+    expect(typesFor({ URLPath: 1 }, 'rust')).toContain('pub url_path');
+  });
+
+  it('conserva acentos y otros alfabetos', () => {
+    expect(typesFor({ año: 1 }, 'python')).toContain('año: float');
+    expect(typesFor({ 名前: 1 }, 'go')).toContain('X名前 float64 `json:"名前"`');
+  });
+});
+
+describe('codegen: claves hostiles', () => {
+  const HOSTILE = 'x"`\\\n}; drop';
+
+  it.each(LANGUAGES)('una clave no puede salirse de su literal en %s', (language) => {
+    const output = typesFor({ [HOSTILE]: 1 }, language);
+    expect(output).not.toContain('\n}; drop');
+    expect(output).toContain('\\"');
+  });
+
+  it('Java no recibe escapes unicode de control, que romperian la cadena', () => {
+    const output = typesFor({ 'a\nb': 1 }, 'java');
+    expect(output).toContain('@JsonProperty("a\\012b") Double aB');
+  });
+
+  it('la clave - no descarta el campo en Go', () => {
+    expect(typesFor({ '-': 1 }, 'go')).toContain('Field float64 `json:"-,"`');
+  });
+});
+
+describe('codegen: valores nulos', () => {
+  const NULLABLE = [
+    { nota: 'x', lista: [1, null] },
+    { nota: null, lista: [] },
+  ];
+
+  it('un tipo mezclado con null es anulable, no desconocido', () => {
+    expect(typesFor(NULLABLE, 'typescript')).toContain('nota: string | null;');
+    expect(typesFor(NULLABLE, 'typescript')).toContain('lista: (number | null)[];');
+    expect(typesFor(NULLABLE, 'rust')).toContain('pub nota: Option<String>,');
+    expect(typesFor(NULLABLE, 'go')).toContain('Nota *string `json:"nota"`');
+    expect(typesFor(NULLABLE, 'kotlin')).toContain('val nota: String?,');
+  });
+
+  it('en Python los campos con valor por defecto van al final', () => {
+    const output = typesFor([{ a: 1, b: 1 }, { b: 2 }], 'python');
+    expect(output.indexOf('b: float')).toBeLessThan(output.indexOf('a: float | None = None'));
+  });
+});
+
 describe('codegen: casos limite', () => {
+  it.each(LANGUAGES)('genera algo para %s', (language) => {
+    expect(typesFor(SAMPLE, language)).toContain('Address');
+  });
+
+  it('todo tipo referenciado esta declarado aunque se alcance el limite', () => {
+    const wide = Object.fromEntries(
+      Array.from({ length: 400 }, (_, index) => [`k${index}`, { nested: index }]),
+    );
+    const output = typesFor(wide, 'typescript');
+    const used = [...output.matchAll(/: (K\d+);/g)].map((found) => found[1]);
+    expect(used.every((name) => output.includes(`interface ${name} {`))).toBe(true);
+  });
+
   it('un documento escalar no genera tipos', () => {
     expect(typesFor(42, 'typescript')).toBe('');
   });
