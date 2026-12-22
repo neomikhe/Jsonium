@@ -100,3 +100,15 @@ describe('conversion: limites', () => {
     expect(analyzeConversion(deep, 'toml')).toHaveLength(1);
   });
 });
+
+describe('conversion a CSV: formulas', () => {
+  it('avisa de las celdas que una hoja de calculo ejecutaria', () => {
+    const rows = [{ a: '=HYPERLINK("x")', b: '@cmd', c: 'texto' }];
+    expect(pathsOf(rows, 'csv', 'csvFormula')).toEqual(['$[0].a', '$[0].b']);
+    expect(kindsOf([{ '=1+1': 'x' }], 'csv')).toContain('csvFormula');
+  });
+
+  it('un numero con signo no es una formula', () => {
+    expect(kindsOf([{ a: '-5', b: '+3.2', c: -7 }], 'csv')).not.toContain('csvFormula');
+  });
+});

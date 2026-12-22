@@ -6,6 +6,7 @@ import type { WalkFrame } from './walk';
 import { childFrames } from './walk';
 
 const LOSS_MAX = 50;
+const FORMULA_START = /^[=+\-@\t\r]/;
 
 export type ConvertFormat = 'yaml' | 'toml' | 'csv';
 
@@ -15,6 +16,7 @@ export type LossKind =
   | 'csvRootNotRowArray'
   | 'csvRowNotObject'
   | 'csvNestedValue'
+  | 'csvFormula'
   | 'csvRaggedRows'
   | 'csvTypesLost'
   | 'schemaTruncated'
@@ -78,7 +80,7 @@ function rowLosses(rows: readonly unknown[]): ConvertLoss[] {
 
   rows.forEach((row, index) => {
     for (const key of Object.keys(toRecord(row))) columns.add(key);
-    collectNested(row, index, losses);
+    collectCellLosses(row, index, losses);
   });
 
   if (isRagged(rows, columns.size)) {
@@ -89,14 +91,23 @@ function rowLosses(rows: readonly unknown[]): ConvertLoss[] {
   return losses.slice(0, LOSS_MAX);
 }
 
-function collectNested(row: unknown, index: number, losses: ConvertLoss[]): void {
-  const record = toRecord(row);
-  for (const key of Object.keys(record)) {
+function collectCellLosses(row: unknown, index: number, losses: ConvertLoss[]): void {
+  for (const [key, value] of Object.entries(toRecord(row))) {
     if (losses.length >= LOSS_MAX) return;
-    if (!isNested(record[key])) continue;
+    const kind = cellLoss(key, value);
+    if (kind === null) continue;
     const link: PathLink = { parent: { parent: null, key: null, index }, key, index: null };
-    losses.push(loss('csvNestedValue', pathFrom(link)));
+    losses.push(loss(kind, pathFrom(link)));
   }
+}
+
+function cellLoss(key: string, value: unknown): LossKind | null {
+  if (isNested(value)) return 'csvNestedValue';
+  return isFormula(key) || isFormula(value) ? 'csvFormula' : null;
+}
+
+function isFormula(cell: unknown): boolean {
+  return typeof cell === 'string' && FORMULA_START.test(cell) && Number.isNaN(Number(cell));
 }
 
 function isRagged(rows: readonly unknown[], columnCount: number): boolean {

@@ -39,7 +39,9 @@ function addKeys(seen: Set<string>, row: unknown): void {
 
 function rowToLine(row: unknown, columns: readonly string[]): string {
   const record = toRecord(row);
-  return columns.map((column) => escapeCell(cellText(record[column]))).join(DELIMITER);
+  return columns
+    .map((column) => (Object.hasOwn(record, column) ? escapeCell(cellText(record[column])) : ''))
+    .join(DELIMITER);
 }
 
 function cellText(value: unknown): string {

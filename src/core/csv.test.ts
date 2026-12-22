@@ -101,3 +101,10 @@ describe('csv: ida y vuelta', () => {
     expect(back).toHaveLength(20_000);
   });
 });
+
+describe('csv: claves con nombre reservado', () => {
+  it('no lee del prototipo las columnas que faltan', () => {
+    const rows = JSON.parse('[{"constructor":1,"__proto__":2},{"a":3}]') as unknown[];
+    expect(toCsv(rows)).toBe('constructor,__proto__,a\r\n1,2,\r\n,,3');
+  });
+});

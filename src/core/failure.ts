@@ -10,6 +10,7 @@ export const FAILURE_CODES = [
   'toml-root',
   'csv-root',
   'circular-reference',
+  'yaml-expansion',
   'query-empty',
   'query-root',
   'query-separator',

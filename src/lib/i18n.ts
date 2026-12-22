@@ -239,6 +239,7 @@ const ES: Messages = {
     csvRootNotRowArray: 'CSV necesita un array de filas en la raíz',
     csvRowNotObject: 'Cada fila debe ser un objeto',
     csvNestedValue: 'Un valor anidado se guarda como texto JSON y vuelve como cadena',
+    csvFormula: 'Excel y Google Sheets ejecutan esta celda como una fórmula',
     csvRaggedRows: 'Las filas no comparten claves: habrá celdas vacías',
     csvTypesLost: 'CSV es texto: números y booleanos vuelven como cadenas',
     mockRuleUnmet: 'El valor generado no cumple alguna regla del esquema',
@@ -306,6 +307,8 @@ const ES: Messages = {
     'csv-root': 'CSV necesita un array de filas en la raíz',
     'circular-reference':
       'El documento tiene referencias circulares y JSON no puede representarlas',
+    'yaml-expansion':
+      'Las referencias del YAML se repiten tantas veces que el documento no cabría en memoria',
     'query-empty': 'La consulta está vacía',
     'query-root': 'La consulta debe empezar por $',
     'query-separator': 'Se esperaba . o [ en la posición',
@@ -459,6 +462,7 @@ const EN: Messages = {
     csvNestedValue: 'A nested value is stored as JSON text and comes back as a string',
     csvRaggedRows: 'Rows do not share keys: some cells will be empty',
     csvTypesLost: 'CSV is text: numbers and booleans come back as strings',
+    csvFormula: 'Excel and Google Sheets run this cell as a formula',
     mockRuleUnmet: 'The generated value does not satisfy one of the schema rules',
     schemaTruncated: 'The document is too deep or too varied: the schema is truncated',
   },
@@ -525,6 +529,8 @@ const EN: Messages = {
     'circular-reference': 'The document has circular references and JSON cannot represent them',
     'query-empty': 'The query is empty',
     'query-root': 'The query must start with $',
+    'yaml-expansion':
+      'The YAML references repeat so many times that the document would not fit in memory',
     'query-separator': 'Expected . or [ at position',
     'query-name-dot': 'A name is missing after the dot',
     'query-name-descend': 'A name is missing after ..',
