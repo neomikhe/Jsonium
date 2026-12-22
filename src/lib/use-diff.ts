@@ -6,13 +6,19 @@ import { DIFF_MAX_CHANGES } from '../core/limits';
 import type { DocumentClient } from './document-client';
 import type { DocumentStatus } from './use-document';
 
-interface DiffState {
+export const DIFF_VIEWS = ['list', 'split'] as const;
+
+export type DiffView = (typeof DIFF_VIEWS)[number];
+
+export interface DiffState {
   compareName: string | null;
   arrayKey: string;
+  view: DiffView;
   result: DiffResult | null;
   error: string | null;
   isRunning: boolean;
   setArrayKey: (key: string) => void;
+  setView: (view: DiffView) => void;
   loadCompare: (file: File) => void;
   clear: () => void;
 }
@@ -20,6 +26,7 @@ interface DiffState {
 export function useDiff(client: DocumentClient, status: DocumentStatus): DiffState {
   const [compareName, setCompareName] = useState<string | null>(null);
   const [arrayKey, setArrayKey] = useState('');
+  const [view, setView] = useState<DiffView>('list');
   const [result, setResult] = useState<DiffResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -75,7 +82,18 @@ export function useDiff(client: DocumentClient, status: DocumentStatus): DiffSta
       });
   }, [client]);
 
-  return { compareName, arrayKey, result, error, isRunning, setArrayKey, loadCompare, clear };
+  return {
+    compareName,
+    arrayKey,
+    view,
+    result,
+    error,
+    isRunning,
+    setArrayKey,
+    setView,
+    loadCompare,
+    clear,
+  };
 }
 
 function normalizeKey(arrayKey: string): string | null {

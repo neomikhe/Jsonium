@@ -7,6 +7,7 @@ import type { FailureCode } from '../core/failure';
 import type { RepairKind } from '../core/repair';
 import type { SearchWhere } from '../core/search';
 import type { ShareFailure } from './share-url';
+import type { DiffView } from './use-diff';
 import type { QueryLanguage } from './use-query';
 
 export type Locale = 'es' | 'en';
@@ -76,6 +77,8 @@ export interface Messages {
   versus: (name: string) => string;
   matchArraysBy: string;
   byIndex: string;
+  diffLayout: string;
+  diffView: Record<DiffView, string>;
   exportDiff: string;
   remove: string;
   comparing: string;
@@ -208,6 +211,8 @@ const ES: Messages = {
   versus: (name) => `vs ${name}`,
   matchArraysBy: 'emparejar arrays por',
   byIndex: 'índice',
+  diffLayout: 'Presentación de los cambios',
+  diffView: { list: 'Lista', split: 'En paralelo' },
   exportDiff: 'Exportar',
   remove: 'Quitar',
   comparing: 'Comparando...',
@@ -410,6 +415,8 @@ const EN: Messages = {
   versus: (name) => `vs ${name}`,
   matchArraysBy: 'match arrays by',
   byIndex: 'index',
+  diffLayout: 'Changes layout',
+  diffView: { list: 'List', split: 'Side by side' },
   exportDiff: 'Export',
   remove: 'Remove',
   comparing: 'Comparing...',

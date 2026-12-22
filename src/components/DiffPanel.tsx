@@ -3,28 +3,23 @@ import type { DiffChange, DiffResult } from '../core/diff';
 import { formatCount, formatDuration } from '../lib/format';
 import { useMessages } from '../lib/i18n';
 import { describeFailure } from '../lib/describe-failure';
+import { DIFF_VIEWS } from '../lib/use-diff';
+import type { DiffState, DiffView } from '../lib/use-diff';
+import { DiffSideBySide } from './DiffSideBySide';
 import { DropZone } from './DropZone';
 
 interface DiffPanelProps {
-  compareName: string | null;
-  arrayKey: string;
-  result: DiffResult | null;
-  error: string | null;
-  isRunning: boolean;
-  onArrayKeyChange: (key: string) => void;
-  onFile: (file: File) => void;
-  onClear: () => void;
+  diff: DiffState;
   onReveal: (path: string) => void;
   onExport: (result: DiffResult) => void;
 }
 
-export function DiffPanel(props: DiffPanelProps) {
-  const { compareName, arrayKey, result, error, isRunning } = props;
-  const { onArrayKeyChange, onFile, onClear, onReveal, onExport } = props;
+export function DiffPanel({ diff, onReveal, onExport }: DiffPanelProps) {
+  const { compareName, arrayKey, view, result, error, isRunning } = diff;
   const messages = useMessages();
 
   if (compareName === null) {
-    return <DropZone onFile={onFile} label={messages.dropCompare} />;
+    return <DropZone onFile={diff.loadCompare} label={messages.dropCompare} />;
   }
 
   return (
@@ -40,10 +35,11 @@ export function DiffPanel(props: DiffPanelProps) {
             value={arrayKey}
             placeholder={messages.byIndex}
             onChange={(event) => {
-              onArrayKeyChange(event.target.value);
+              diff.setArrayKey(event.target.value);
             }}
           />
         </label>
+        <ViewSwitch current={view} onSelect={diff.setView} />
         {result !== null && result.changes.length > 0 && (
           <button
             type="button"
@@ -55,24 +51,53 @@ export function DiffPanel(props: DiffPanelProps) {
             {messages.exportDiff}
           </button>
         )}
-        <button type="button" className="diff__clear" onClick={onClear}>
+        <button type="button" className="diff__clear" onClick={diff.clear}>
           {messages.remove}
         </button>
       </div>
 
       {error !== null && <p className="notice notice--error">{describeFailure(messages, error)}</p>}
       {isRunning && <p className="notice">{messages.comparing}</p>}
-      {result !== null && !isRunning && <DiffChanges result={result} onReveal={onReveal} />}
+      {result !== null && !isRunning && (
+        <DiffChanges result={result} view={view} onReveal={onReveal} />
+      )}
     </>
+  );
+}
+
+interface ViewSwitchProps {
+  current: DiffView;
+  onSelect: (view: DiffView) => void;
+}
+
+function ViewSwitch({ current, onSelect }: ViewSwitchProps) {
+  const messages = useMessages();
+  return (
+    <div className="modes" role="group" aria-label={messages.diffLayout}>
+      {DIFF_VIEWS.map((view) => (
+        <button
+          key={view}
+          type="button"
+          aria-pressed={view === current}
+          className={view === current ? 'modes__button modes__button--active' : 'modes__button'}
+          onClick={() => {
+            onSelect(view);
+          }}
+        >
+          {messages.diffView[view]}
+        </button>
+      ))}
+    </div>
   );
 }
 
 interface DiffChangesProps {
   result: DiffResult;
+  view: DiffView;
   onReveal: (path: string) => void;
 }
 
-function DiffChanges({ result, onReveal }: DiffChangesProps) {
+function DiffChanges({ result, view, onReveal }: DiffChangesProps) {
   const messages = useMessages();
   if (result.changes.length === 0) {
     return <p className="notice">{messages.documentsEqual}</p>;
@@ -93,26 +118,42 @@ function DiffChanges({ result, onReveal }: DiffChangesProps) {
           {formatDuration(result.scanMs)}
         </span>
       </p>
-      <VList className="tree" role="list" aria-label={messages.changesLabel}>
-        {result.changes.map((change) => (
-          <button
-            key={`${change.kind}:${change.path}`}
-            type="button"
-            className="hit"
-            title={messages.showInEditor}
-            onClick={() => {
-              onReveal(change.path);
-            }}
-          >
-            <span className={`hit__where hit__where--${change.kind}`}>
-              {messages.changeKind[change.kind]}
-            </span>
-            <span className="hit__path">{change.path}</span>
-            <span className="hit__preview">{describe(change)}</span>
-          </button>
-        ))}
-      </VList>
+      {view === 'split' ? (
+        <DiffSideBySide changes={result.changes} onReveal={onReveal} />
+      ) : (
+        <DiffList changes={result.changes} onReveal={onReveal} />
+      )}
     </>
+  );
+}
+
+interface DiffListProps {
+  changes: readonly DiffChange[];
+  onReveal: (path: string) => void;
+}
+
+function DiffList({ changes, onReveal }: DiffListProps) {
+  const messages = useMessages();
+  return (
+    <VList className="tree" role="list" aria-label={messages.changesLabel}>
+      {changes.map((change) => (
+        <button
+          key={`${change.kind}:${change.path}`}
+          type="button"
+          className="hit"
+          title={messages.showInEditor}
+          onClick={() => {
+            onReveal(change.path);
+          }}
+        >
+          <span className={`hit__where hit__where--${change.kind}`}>
+            {messages.changeKind[change.kind]}
+          </span>
+          <span className="hit__path">{change.path}</span>
+          <span className="hit__preview">{describe(change)}</span>
+        </button>
+      ))}
+    </VList>
   );
 }
 

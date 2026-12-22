@@ -6,6 +6,7 @@ import type { SearchResult } from '../core/search';
 import type { NodeId, NodeSummary } from '../core/types';
 import type { GapDirection, TreeRow } from '../lib/tree-rows';
 import type { DocumentStatus } from '../lib/use-document';
+import type { DiffState } from '../lib/use-diff';
 import type { QueryState } from '../lib/use-query';
 import { useMessages } from '../lib/i18n';
 import { PANE_MODES } from '../lib/pane-mode';
@@ -25,17 +26,6 @@ export interface SearchBinding {
   error: string | null;
   isSearching: boolean;
   setQuery: (query: string) => void;
-}
-
-export interface DiffBinding {
-  compareName: string | null;
-  arrayKey: string;
-  result: DiffResult | null;
-  error: string | null;
-  isRunning: boolean;
-  setArrayKey: (key: string) => void;
-  loadCompare: (file: File) => void;
-  clear: () => void;
 }
 
 export interface ConvertBinding {
@@ -77,7 +67,7 @@ interface DocumentPaneProps {
   status: DocumentStatus;
   tree: TreeBinding;
   search: SearchBinding;
-  diff: DiffBinding;
+  diff: DiffState;
   convert: ConvertBinding;
   query: QueryState;
   validate: ValidateBinding;
@@ -159,20 +149,7 @@ export function DocumentPane(props: DocumentPaneProps) {
         />
       )}
 
-      {mode === 'diff' && (
-        <DiffPanel
-          compareName={diff.compareName}
-          arrayKey={diff.arrayKey}
-          result={diff.result}
-          error={diff.error}
-          isRunning={diff.isRunning}
-          onArrayKeyChange={diff.setArrayKey}
-          onFile={diff.loadCompare}
-          onClear={diff.clear}
-          onReveal={onRevealPath}
-          onExport={onExportDiff}
-        />
-      )}
+      {mode === 'diff' && <DiffPanel diff={diff} onReveal={onRevealPath} onExport={onExportDiff} />}
 
       {mode === 'tree' && <TreeView tree={tree} search={search} actions={actions} />}
     </>

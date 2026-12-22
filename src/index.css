@@ -486,6 +486,23 @@ body {
   white-space: nowrap;
 }
 
+button.hit {
+  gap: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0 var(--space);
+  text-align: left;
+}
+
+button.hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .hit:hover {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
@@ -950,6 +967,79 @@ body {
 
 .hit__where--changed {
   color: var(--kind-number);
+}
+
+.split {
+  display: grid;
+  width: 100%;
+  height: var(--row-height);
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.split:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.split:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.split__side {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  min-width: 0;
+  padding-right: var(--space);
+}
+
+.split__side + .split__side {
+  border-left: 1px solid var(--border);
+}
+
+.split__side--blank {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--border) 45%, transparent) 4px 5px
+  );
+}
+
+.split__label {
+  flex-shrink: 0;
+  margin-left: var(--space);
+  font-weight: 600;
+}
+
+.split__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.split--context {
+  color: var(--text-muted);
+}
+
+.split--added .split__side:last-child {
+  background: color-mix(in srgb, var(--kind-string) 16%, transparent);
+}
+
+.split--removed .split__side:first-child {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.split--changed .split__side {
+  background: color-mix(in srgb, var(--kind-number) 14%, transparent);
 }
 
 .convert__bar {
