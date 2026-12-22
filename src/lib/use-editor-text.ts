@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { messageOf } from '../core/error-message';
-import { isCancelled } from '../core/failure';
+import { DocumentFailure, isCancelled } from '../core/failure';
 import { EDITOR_MAX_BYTES, INDENT_SPACES } from '../core/limits';
-import type { RepairFix } from '../core/repair';
+import type { RepairFix, RepairResult } from '../core/repair';
 import type { SerializeOptions } from '../core/serialize';
 import type { DocumentClient } from './document-client';
 import type { DocumentStatus } from './use-document';
-
-const PARSE_DEBOUNCE_MS = 300;
+import { usePendingEdit } from './use-pending-edit';
 
 interface EditorTextState {
   text: string;
@@ -32,69 +31,79 @@ export function useEditorText(
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fixes, setFixes] = useState<readonly RepairFix[]>([]);
-  const timerRef = useRef<number | null>(null);
+  const { schedule, take } = usePendingEdit();
 
   const isEditable = status.state !== 'ready' || status.result.bytes <= EDITOR_MAX_BYTES;
 
+  const showFailure = useCallback((cause: unknown) => {
+    if (!isCancelled(cause)) setError(messageOf(cause));
+  }, []);
+
+  const parse = useCallback(
+    (next: string) => {
+      if (next.trim() === '') {
+        setError(null);
+        return;
+      }
+      void applyText(next)
+        .then(() => {
+          setError(null);
+        })
+        .catch(showFailure);
+    },
+    [applyText, showFailure],
+  );
+
   const applyOptions = useCallback(
     (options: SerializeOptions) => {
-      void client
-        .serialize(options)
+      const unsaved = take();
+      void (unsaved === null ? Promise.resolve() : applyText(unsaved))
+        .then(() => client.serialize(options))
         .then(async (serialized) => {
           setText(serialized);
           setError(null);
           if (options.sortKeys) await applyText(serialized);
         })
-        .catch((cause: unknown) => {
-          if (isCancelled(cause)) return;
-          setError(messageOf(cause));
-        });
+        .catch(showFailure);
     },
-    [client, applyText],
+    [client, applyText, take, showFailure],
   );
 
-  const applyRepair = useCallback(() => {
-    void client
-      .repair(text)
-      .then(async (result) => {
-        setText(result.text);
-        setFixes(result.fixes);
-        await applyText(result.text);
-        setError(null);
-      })
-      .catch((cause: unknown) => {
-        if (isCancelled(cause)) return;
-        setError(messageOf(cause));
-      });
-  }, [client, text, applyText]);
-
+  // El texto que aún no llegó al worker se descarta: aplicarlo después desharía la transformación
   const rewrite = useCallback(
-    (transform: Promise<string>) => {
+    (transform: Promise<RepairResult>) => {
+      const unsaved = take();
       void transform
         .then(async (next) => {
-          setText(next);
-          setFixes([]);
-          await applyText(next);
+          if (next.text.length > EDITOR_MAX_BYTES) throw new DocumentFailure('document-too-large');
+          setText(next.text);
+          setFixes(next.fixes);
+          await applyText(next.text);
           setError(null);
         })
         .catch((cause: unknown) => {
-          if (isCancelled(cause)) return;
-          setError(messageOf(cause));
+          if (unsaved !== null) void applyText(unsaved).catch(() => undefined);
+          showFailure(cause);
         });
     },
-    [applyText],
+    [applyText, take, showFailure],
   );
 
+  const applyRepair = useCallback(() => {
+    rewrite(client.repair(text));
+  }, [client, text, rewrite]);
+
   const escapeText = useCallback(() => {
-    rewrite(client.escape(text));
+    rewrite(client.escape(text).then(withoutFixes));
   }, [client, text, rewrite]);
 
   const unescapeText = useCallback(() => {
-    rewrite(client.unescape(text));
+    rewrite(client.unescape(text).then(withoutFixes));
   }, [client, text, rewrite]);
 
   useEffect(() => {
     if (status.state !== 'ready' || status.origin !== 'file') return;
+    take();
     setFixes([]);
     if (status.result.bytes > EDITOR_MAX_BYTES) {
       setText('');
@@ -102,33 +111,26 @@ export function useEditorText(
       return;
     }
     applyOptions({ indent: INDENT_SPACES, sortKeys: false });
-  }, [status, applyOptions]);
-
-  useEffect(
-    () => () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    },
-    [],
-  );
+  }, [status, applyOptions, take]);
 
   const handleChange = useCallback(
     (next: string) => {
       setText(next);
       setFixes([]);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => {
-        schedule(next, applyText, setError);
-      }, PARSE_DEBOUNCE_MS);
+      schedule(next, parse);
     },
-    [applyText],
+    [schedule, parse],
   );
 
-  const loadText = useCallback((next: string) => {
-    setText(next);
-    setError(null);
-    setFixes([]);
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-  }, []);
+  const loadText = useCallback(
+    (next: string) => {
+      take();
+      setText(next);
+      setError(null);
+      setFixes([]);
+    },
+    [take],
+  );
 
   const canUnescape = isEditable && text.trim() !== '';
   const canRepair = error !== null && canUnescape;
@@ -149,21 +151,6 @@ export function useEditorText(
   };
 }
 
-function schedule(
-  next: string,
-  applyText: (text: string) => Promise<void>,
-  setError: (message: string | null) => void,
-): void {
-  if (next.trim() === '') {
-    setError(null);
-    return;
-  }
-  void applyText(next)
-    .then(() => {
-      setError(null);
-    })
-    .catch((cause: unknown) => {
-      if (isCancelled(cause)) return;
-      setError(messageOf(cause));
-    });
+function withoutFixes(text: string): RepairResult {
+  return { text, fixes: [] };
 }
