@@ -101,7 +101,10 @@ describe('mock: respeta las restricciones del esquema', () => {
   it('respeta minLength y maxLength', () => {
     const schema = {
       type: 'object',
-      properties: { corto: { type: 'string', maxLength: 4 }, largo: { type: 'string', minLength: 30 } },
+      properties: {
+        corto: { type: 'string', maxLength: 4 },
+        largo: { type: 'string', minLength: 30 },
+      },
     };
     const mock = generateMock(schema, OPTIONS) as Record<string, string>;
     expect(mock['corto']?.length).toBeLessThanOrEqual(4);

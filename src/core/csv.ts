@@ -119,7 +119,10 @@ function isMeaningful(row: readonly string[]): boolean {
   return row.length > 1 || row[0] !== '';
 }
 
-function rowFromCells(header: readonly string[], cells: readonly string[]): Record<string, unknown> {
+function rowFromCells(
+  header: readonly string[],
+  cells: readonly string[],
+): Record<string, unknown> {
   const record = Object.create(null) as Record<string, unknown>;
   header.forEach((column, position) => {
     record[column] = coerce(cells[position] ?? '');

@@ -165,7 +165,11 @@ describe('validate: robustez', () => {
 
   it('corta en el limite y lo senala', () => {
     const schema = { items: { type: 'string' } };
-    const result = validateSchema(Array.from({ length: 100 }, (_, i) => i), schema, 5);
+    const result = validateSchema(
+      Array.from({ length: 100 }, (_, i) => i),
+      schema,
+      5,
+    );
 
     expect(result.errors).toHaveLength(5);
     expect(result.isTruncated).toBe(true);

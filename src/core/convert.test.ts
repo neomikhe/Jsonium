@@ -61,7 +61,10 @@ describe('conversion a CSV', () => {
   });
 
   it('avisa de valores anidados con su ruta', () => {
-    const rows = [{ a: 1, b: { n: 1 } }, { a: 2, b: [1, 2] }];
+    const rows = [
+      { a: 1, b: { n: 1 } },
+      { a: 2, b: [1, 2] },
+    ];
     expect(pathsOf(rows, 'csv', 'csvNestedValue')).toEqual(['$[0].b', '$[1].b']);
   });
 
@@ -70,7 +73,15 @@ describe('conversion a CSV', () => {
   });
 
   it('no avisa de filas irregulares cuando todas comparten claves', () => {
-    expect(kindsOf([{ a: 1, b: 2 }, { a: 3, b: 4 }], 'csv')).not.toContain('csvRaggedRows');
+    expect(
+      kindsOf(
+        [
+          { a: 1, b: 2 },
+          { a: 3, b: 4 },
+        ],
+        'csv',
+      ),
+    ).not.toContain('csvRaggedRows');
   });
 });
 

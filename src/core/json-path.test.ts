@@ -85,7 +85,10 @@ describe('segmentsOf: el token de emparejado del diff', () => {
   });
 
   it('la identidad puede ser texto', () => {
-    expect(segmentsOf('$.users[slug=ada-l]')?.[1]?.match).toEqual({ key: 'slug', identity: 'ada-l' });
+    expect(segmentsOf('$.users[slug=ada-l]')?.[1]?.match).toEqual({
+      key: 'slug',
+      identity: 'ada-l',
+    });
   });
 
   it('el respaldo por indice del diff tambien se reconoce', () => {

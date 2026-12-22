@@ -60,7 +60,8 @@ class Collector {
     if (!isPlainRecord(schema)) return { kind: 'unknown' };
     const type = schema['type'];
     if (isArrayValue(type)) return { kind: 'unknown' };
-    if (type === 'array') return { kind: 'array', of: this.refFor(schema['items'], singular(suggested)) };
+    if (type === 'array')
+      return { kind: 'array', of: this.refFor(schema['items'], singular(suggested)) };
     if (type === 'object') return this.namedRef(schema, suggested);
     return { kind: 'primitive', name: typeof type === 'string' ? type : 'unknown' };
   }

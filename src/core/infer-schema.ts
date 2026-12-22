@@ -119,7 +119,11 @@ function depthOf(self: string): number {
   return self.split('.').length + self.split(ITEM).length;
 }
 
-function schemaFor(shape: Shape, children: readonly Shape[], built: Map<string, JsonSchema>): JsonSchema {
+function schemaFor(
+  shape: Shape,
+  children: readonly Shape[],
+  built: Map<string, JsonSchema>,
+): JsonSchema {
   const schema: JsonSchema = { type: typeOf(shape.kinds) };
   const item = children.find((child) => child.isItem);
   if (item !== undefined) schema['items'] = built.get(item.self) ?? {};

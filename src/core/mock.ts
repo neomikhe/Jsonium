@@ -94,8 +94,10 @@ function hintedString(key: string, context: Context): string {
   if (lower.includes('mail')) return `usuario${digits(context)}@example.invalid`;
   if (lower.includes('name') || lower.includes('nombre')) return pick(NAMES, context);
   if (lower.includes('city') || lower.includes('ciudad')) return pick(CITIES, context);
-  if (lower.includes('url') || lower.includes('link')) return `https://example.invalid/${digits(context)}`;
-  if (isDateKey(lower)) return new Date(Date.UTC(MOCK_YEAR, digits(context) % MONTHS, 1)).toISOString();
+  if (lower.includes('url') || lower.includes('link'))
+    return `https://example.invalid/${digits(context)}`;
+  if (isDateKey(lower))
+    return new Date(Date.UTC(MOCK_YEAR, digits(context) % MONTHS, 1)).toISOString();
   if (lower.includes('id')) return `id-${digits(context)}`;
   return `${pick(WORDS, context)} ${digits(context)}`;
 }

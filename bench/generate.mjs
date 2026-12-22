@@ -38,7 +38,10 @@ function buildRecord(id) {
       street: `Calle ${Math.floor(random() * 300)}`,
       city: pick(CITIES),
       zip: String(10000 + Math.floor(random() * 89999)),
-      geo: { lat: Number((random() * 180 - 90).toFixed(6)), lng: Number((random() * 360 - 180).toFixed(6)) },
+      geo: {
+        lat: Number((random() * 180 - 90).toFixed(6)),
+        lng: Number((random() * 360 - 180).toFixed(6)),
+      },
     },
     meta: {
       createdAt: new Date(Date.UTC(2024, id % 12, (id % 27) + 1)).toISOString(),

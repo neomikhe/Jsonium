@@ -47,7 +47,10 @@ describe('inferSchema: arrays', () => {
   });
 
   it('fusiona los objetos de un array en un solo items', () => {
-    const schema = schemaOf([{ id: 1, name: 'a' }, { id: 2, name: 'b' }]);
+    const schema = schemaOf([
+      { id: 1, name: 'a' },
+      { id: 2, name: 'b' },
+    ]);
     const items = schema['items'] as Record<string, unknown>;
 
     expect(items['type']).toBe('object');

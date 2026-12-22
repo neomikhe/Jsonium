@@ -34,7 +34,7 @@ const NUMBER_RULES: readonly Rule[] = [
   { keyword: 'exclusiveMaximum', holds: (v, b) => v < b },
   {
     keyword: 'multipleOf',
-    holds: (v, b) => b !== 0 && Number.isInteger(v / b)
+    holds: (v, b) => b !== 0 && Number.isInteger(v / b),
   },
 ];
 

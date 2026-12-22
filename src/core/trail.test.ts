@@ -147,11 +147,7 @@ describe('buildTrail: el objetivo', () => {
 
 describe('buildTrail: rutas emparejadas por clave del diff', () => {
   const doc = {
-    users: [
-      { id: 7, name: 'Ada' },
-      { id: 42, name: 'Grace' },
-      { name: 'sin id' },
-    ],
+    users: [{ id: 7, name: 'Ada' }, { id: 42, name: 'Grace' }, { name: 'sin id' }],
   };
 
   it('resuelve el token al indice real del elemento', () => {
@@ -181,7 +177,9 @@ describe('buildTrail: rutas emparejadas por clave del diff', () => {
   });
 
   it('el token resuelto respeta la paginacion', () => {
-    const wide = { rows: Array.from({ length: 40_000 }, (_, at) => ({ ref: `r${at.toString()}` })) };
+    const wide = {
+      rows: Array.from({ length: 40_000 }, (_, at) => ({ ref: `r${at.toString()}` })),
+    };
     const trail = trailOf(wide, '$.rows[ref=r39999]', PAGE);
     expect(trail?.[1]?.offset).toBe(39_800);
   });

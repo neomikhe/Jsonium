@@ -130,7 +130,13 @@ describe('repair: caso combinado', () => {
       active: true,
       count: 3,
     });
-    expect(kinds(broken)).toEqual(['comment', 'literal', 'singleQuote', 'trailingComma', 'unquotedKey']);
+    expect(kinds(broken)).toEqual([
+      'comment',
+      'literal',
+      'singleQuote',
+      'trailingComma',
+      'unquotedKey',
+    ]);
   });
 
   it('informa del numero de correcciones por tipo', () => {

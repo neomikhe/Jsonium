@@ -53,7 +53,9 @@ function settle(value: unknown, segment: PathSegment): PathSegment | null {
   const match = segment.match;
   if (match === null) return segment;
   if (!Array.isArray(value)) return null;
-  const at = value.findIndex((item, index) => identityOf(item, match.key, index) === match.identity);
+  const at = value.findIndex(
+    (item, index) => identityOf(item, match.key, index) === match.identity,
+  );
   return at === -1 ? null : { key: null, index: at, match: null };
 }
 

@@ -3,7 +3,12 @@ import { fromCsv, toCsv } from './csv';
 
 describe('toCsv', () => {
   it('escribe cabecera y filas', () => {
-    expect(toCsv([{ a: 1, b: 'x' }, { a: 2, b: 'y' }])).toBe('a,b\r\n1,x\r\n2,y');
+    expect(
+      toCsv([
+        { a: 1, b: 'x' },
+        { a: 2, b: 'y' },
+      ]),
+    ).toBe('a,b\r\n1,x\r\n2,y');
   });
 
   it('usa la union de claves, no solo las de la primera fila', () => {
@@ -41,7 +46,10 @@ describe('fromCsv', () => {
   });
 
   it('acepta saltos de linea unix', () => {
-    expect(fromCsv('a,b\n1,x\n2,y')).toEqual([{ a: 1, b: 'x' }, { a: 2, b: 'y' }]);
+    expect(fromCsv('a,b\n1,x\n2,y')).toEqual([
+      { a: 1, b: 'x' },
+      { a: 2, b: 'y' },
+    ]);
   });
 
   it('recupera numeros, booleanos y null', () => {
@@ -70,7 +78,7 @@ describe('fromCsv', () => {
     const rows = fromCsv('__proto__\r\n1');
     expect(rows[0]).toHaveProperty('__proto__');
     expect(Object.prototype).not.toHaveProperty('polluted');
-    expect(({}) as Record<string, unknown>).not.toHaveProperty('1');
+    expect({} as Record<string, unknown>).not.toHaveProperty('1');
   });
 });
 

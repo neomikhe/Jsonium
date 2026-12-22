@@ -24,6 +24,6 @@ describe('childrenOf', () => {
 
     expect(keys).toContain('__proto__');
     expect(Object.prototype).not.toHaveProperty('polluted');
-    expect(({}) as Record<string, unknown>).not.toHaveProperty('polluted');
+    expect({} as Record<string, unknown>).not.toHaveProperty('polluted');
   });
 });

@@ -1,10 +1,5 @@
 export type RepairKind =
-  | 'trailingComma'
-  | 'singleQuote'
-  | 'smartQuote'
-  | 'unquotedKey'
-  | 'comment'
-  | 'literal';
+  'trailingComma' | 'singleQuote' | 'smartQuote' | 'unquotedKey' | 'comment' | 'literal';
 
 export interface RepairFix {
   kind: RepairKind;
