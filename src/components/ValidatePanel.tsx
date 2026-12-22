@@ -19,8 +19,17 @@ export function ValidatePanel(props: ValidatePanelProps) {
   const { schemaName, result, error, isRunning, onFile, onClear, onReveal } = props;
   const messages = useMessages();
 
+  const failure = error !== null && (
+    <p className="notice notice--error">{describeFailure(messages, error)}</p>
+  );
+
   if (schemaName === null) {
-    return <DropZone onFile={onFile} label={messages.dropSchema} />;
+    return (
+      <>
+        {failure}
+        <DropZone onFile={onFile} label={messages.dropSchema} />
+      </>
+    );
   }
 
   return (
@@ -34,7 +43,7 @@ export function ValidatePanel(props: ValidatePanelProps) {
         </button>
       </div>
 
-      {error !== null && <p className="notice notice--error">{describeFailure(messages, error)}</p>}
+      {failure}
       {isRunning && <p className="notice">{messages.validating}</p>}
       {result !== null && result.unchecked.length > 0 && (
         <p className="notice notice--slim">

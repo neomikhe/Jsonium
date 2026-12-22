@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useDocument } from './use-document';
@@ -60,4 +60,29 @@ describe('useDocument: ciclo de vida del cliente', () => {
     const { result } = renderHook(() => useDocument('pegado.json'));
     expect(result.current.client.isUsable).toBe(true);
   });
+});
+
+describe('useDocument: recuperacion', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it.each(['openFile', 'applyText'] as const)(
+    '%s estrena un motor si el anterior fallo',
+    async (action) => {
+      const { result } = renderHook(() => useDocument('pegado.json'));
+      const broken = result.current.client;
+      broken.dispose();
+
+      act(() => {
+        if (action === 'openFile') void result.current.openFile(new File(['1'], 'a.json'));
+        else result.current.applyText('1').catch(() => undefined);
+      });
+
+      await waitFor(() => {
+        expect(result.current.client).not.toBe(broken);
+      });
+      expect(result.current.client.isUsable).toBe(true);
+    },
+  );
 });

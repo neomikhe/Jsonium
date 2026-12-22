@@ -3,7 +3,7 @@ import { LANGUAGES } from '../core/codegen';
 import type { Language } from '../core/codegen';
 import type { ConvertFormat, ConvertOutput } from '../core/convert';
 import { messageOf } from '../core/error-message';
-import { isCancelled } from '../core/failure';
+import { isCancelled, isSchemaTimeout } from '../core/failure';
 import { ROOT_PATH } from '../core/json-path';
 import type { InferResult } from '../core/infer-schema';
 import { INDENT_SPACES, MOCK_DEFAULT_COUNT, MOCK_MAX_COUNT } from '../core/limits';
@@ -75,6 +75,7 @@ export function useConvert(
         if (isCancelled(cause)) return;
         setError(messageOf(cause));
         setOutput(null);
+        if (isSchemaTimeout(cause)) setSchema(null);
       })
       .finally(() => {
         setIsRunning(false);

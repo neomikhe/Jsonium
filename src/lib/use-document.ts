@@ -22,8 +22,10 @@ export function useDocument(pastedName: string) {
   const [client, setClient] = useState(() => new DocumentClient());
   const [status, setStatus] = useState<DocumentStatus>({ state: 'empty' });
   const revisionRef = useRef(0);
+  const clientRef = useRef(client);
 
   useEffect(() => {
+    clientRef.current = client;
     if (!client.isUsable) {
       setClient(new DocumentClient());
       return undefined;
@@ -33,13 +35,21 @@ export function useDocument(pastedName: string) {
     };
   }, [client]);
 
+  const usableClient = useCallback(() => {
+    if (clientRef.current.isUsable) return clientRef.current;
+    clientRef.current = new DocumentClient();
+    setClient(clientRef.current);
+    return clientRef.current;
+  }, []);
+
   const openFile = useCallback(
     async (file: File) => {
+      const engine = usableClient();
       setStatus({ state: 'loading', name: file.name });
       try {
         const format = formatOfFile(file.name);
         const result =
-          format === null ? await client.parseFile(file) : await client.importFile(file, format);
+          format === null ? await engine.parseFile(file) : await engine.importFile(file, format);
         revisionRef.current += 1;
         setStatus({
           state: 'ready',
@@ -53,12 +63,12 @@ export function useDocument(pastedName: string) {
         setStatus({ state: 'failed', name: file.name, error: messageOf(error) });
       }
     },
-    [client],
+    [usableClient],
   );
 
   const applyText = useCallback(
     async (text: string, opened?: OpenedText) => {
-      const result = await client.parseText(text);
+      const result = await usableClient().parseText(text);
       revisionRef.current += 1;
       const revision = revisionRef.current;
       setStatus((current) => ({
@@ -69,7 +79,7 @@ export function useDocument(pastedName: string) {
         result,
       }));
     },
-    [client, pastedName],
+    [usableClient, pastedName],
   );
 
   return { client, status, openFile, applyText };

@@ -3,6 +3,7 @@ import { DocumentClient } from './document-client';
 import type { WorkerLike } from './document-client';
 import type { WorkerRequest, WorkerResponse } from '../core/protocol';
 import { isCancelled } from '../core/failure';
+import { SCHEMA_TIMEOUT_MS } from '../core/limits';
 import type { DocumentStats } from '../core/types';
 
 const STATS: DocumentStats = {
@@ -204,5 +205,39 @@ describe('concretePath', () => {
 
     await expect(pending).resolves.toBeNull();
     expect(worker.sent).toHaveLength(1);
+  });
+});
+
+describe('DocumentClient: esquemas que no terminan', () => {
+  it('detiene el worker y rechaza lo pendiente al agotar el plazo', async () => {
+    vi.useFakeTimers();
+    const { client, worker } = clientWith();
+    const validation = client.validate(new File(['{}'], 'esquema.json'), 10);
+    const queued = client.stats();
+    const outcomes = Promise.allSettled([validation, queued]);
+
+    vi.advanceTimersByTime(SCHEMA_TIMEOUT_MS);
+    vi.useRealTimers();
+
+    const reasons = (await outcomes).map((entry) =>
+      entry.status === 'rejected' ? String(entry.reason) : '',
+    );
+    expect(reasons).toEqual(Array(2).fill('DocumentFailure: schema-timeout'));
+    expect(worker.isTerminated).toBe(true);
+    expect(client.isUsable).toBe(false);
+  });
+
+  it('una respuesta a tiempo cancela el plazo', async () => {
+    vi.useFakeTimers();
+    const { client, worker } = clientWith();
+    const mock = client.mock(1, null);
+    const result = { text: '1', losses: [], failure: null };
+    worker.reply({ id: 0, ok: true, type: 'mock', result });
+    await mock;
+
+    vi.advanceTimersByTime(SCHEMA_TIMEOUT_MS);
+    vi.useRealTimers();
+
+    expect(client.isUsable).toBe(true);
   });
 });

@@ -21,6 +21,7 @@ export const JQ_MAX_BYTES = JQ_MAX_MB * BYTES_PER_MB;
 export const JQ_OUTPUT_MAX_CHARS = JQ_OUTPUT_MAX_MB * BYTES_PER_MB;
 export const JQ_TIMEOUT_MS = 10000;
 export const VALIDATE_MAX_ERRORS = 200;
+export const SCHEMA_TIMEOUT_MS = 30000;
 export const SHARE_MAX_CHARS = 200000;
 export const MOCK_DEFAULT_COUNT = 5;
 export const MOCK_MAX_COUNT = 1000;

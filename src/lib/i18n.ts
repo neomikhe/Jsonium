@@ -319,6 +319,8 @@ const ES: Messages = {
     'query-bound': 'Límite no válido',
     'schema-recursion':
       'El esquema se llama a sí mismo sin fin o el documento anida demasiados niveles',
+    'schema-timeout':
+      'El esquema tardó más de 30 segundos y se detuvo. Vuelve a abrir el documento',
     'jq-too-large': 'jq solo admite documentos de hasta 5 MB. Usa JSONPath para este documento',
     'jq-timeout': 'El programa jq tardó más de 10 segundos y se detuvo',
     'jq-superseded': 'Una consulta más reciente sustituyó a esta',
@@ -460,9 +462,9 @@ const EN: Messages = {
     csvRootNotRowArray: 'CSV needs an array of rows at the root',
     csvRowNotObject: 'Every row must be an object',
     csvNestedValue: 'A nested value is stored as JSON text and comes back as a string',
+    csvFormula: 'Excel and Google Sheets run this cell as a formula',
     csvRaggedRows: 'Rows do not share keys: some cells will be empty',
     csvTypesLost: 'CSV is text: numbers and booleans come back as strings',
-    csvFormula: 'Excel and Google Sheets run this cell as a formula',
     mockRuleUnmet: 'The generated value does not satisfy one of the schema rules',
     schemaTruncated: 'The document is too deep or too varied: the schema is truncated',
   },
@@ -527,10 +529,10 @@ const EN: Messages = {
     'toml-root': 'TOML requires an object at the root',
     'csv-root': 'CSV needs an array of rows at the root',
     'circular-reference': 'The document has circular references and JSON cannot represent them',
-    'query-empty': 'The query is empty',
-    'query-root': 'The query must start with $',
     'yaml-expansion':
       'The YAML references repeat so many times that the document would not fit in memory',
+    'query-empty': 'The query is empty',
+    'query-root': 'The query must start with $',
     'query-separator': 'Expected . or [ at position',
     'query-name-dot': 'A name is missing after the dot',
     'query-name-descend': 'A name is missing after ..',
@@ -539,6 +541,8 @@ const EN: Messages = {
     'query-bound': 'Invalid bound',
     'schema-recursion':
       'The schema refers to itself endlessly or the document is nested too deeply',
+    'schema-timeout':
+      'The schema ran for more than 30 seconds and was stopped. Open the document again',
     'jq-too-large': 'jq only takes documents up to 5 MB. Use JSONPath for this one',
     'jq-timeout': 'The jq program ran for more than 10 seconds and was stopped',
     'jq-superseded': 'A newer query replaced this one',

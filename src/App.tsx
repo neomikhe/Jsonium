@@ -56,7 +56,9 @@ export function App() {
 
   useSharedLink((shared) => {
     editor.loadText(shared);
-    void applyText(shared, { name: messages.sharedName, origin: 'shared' });
+    void applyText(shared, { name: messages.sharedName, origin: 'shared' }).catch(() => {
+      editor.handleChange(shared);
+    });
   });
 
   const handleFile = useCallback(

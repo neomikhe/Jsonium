@@ -8,6 +8,7 @@ import type { QueryResult } from '../core/jsonpath';
 import type { ValidationResult } from '../core/validate-schema';
 import { DocumentFailure } from '../core/failure';
 import type { FailureCode } from '../core/failure';
+import { SCHEMA_TIMEOUT_MS } from '../core/limits';
 import type { CompareResult, WorkerRequest, WorkerResponse } from '../core/protocol';
 import type { RepairResult } from '../core/repair';
 import type { SearchResult } from '../core/search';
@@ -138,7 +139,7 @@ export class DocumentClient {
   }
 
   validate(file: File, limit: number): Promise<ValidationResult> {
-    return this.send<ValidationResult>((id) => ({ id, type: 'validate', file, limit }));
+    return this.guard(this.send<ValidationResult>((id) => ({ id, type: 'validate', file, limit })));
   }
 
   codegen(language: Language): Promise<string> {
@@ -146,7 +147,7 @@ export class DocumentClient {
   }
 
   mock(count: number, schema: File | null): Promise<ConvertOutput> {
-    return this.send<ConvertOutput>((id) => ({ id, type: 'mock', count, schema }));
+    return this.guard(this.send<ConvertOutput>((id) => ({ id, type: 'mock', count, schema })));
   }
 
   stats(): Promise<DocumentStats> {
@@ -163,6 +164,16 @@ export class DocumentClient {
 
   dispose(): void {
     this.fail('client-disposed');
+  }
+
+  // Un patrón o una referencia del esquema puede no acabar nunca: solo se detiene matando el worker
+  private guard<T>(call: Promise<T>): Promise<T> {
+    const timer = setTimeout(() => {
+      this.fail('schema-timeout');
+    }, SCHEMA_TIMEOUT_MS);
+    return call.finally(() => {
+      clearTimeout(timer);
+    });
   }
 
   private fail(cause: FailureCode): void {
