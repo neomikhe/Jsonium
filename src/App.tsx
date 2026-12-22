@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { DocumentPane } from './components/DocumentPane';
 import { DocumentSummary } from './components/DocumentSummary';
 import type { PaneMode } from './lib/pane-mode';
@@ -16,7 +16,7 @@ import type { Span } from './core/locate';
 import type { NodeSummary } from './core/types';
 import { formatBytes } from './lib/format';
 import { downloadText } from './lib/download';
-import { decodeShare, encodeShare } from './lib/share-url';
+import { encodeShare } from './lib/share-url';
 import { MessagesContext } from './lib/i18n';
 import { useLocale } from './lib/use-locale';
 import { useTheme } from './lib/use-theme';
@@ -29,6 +29,7 @@ import { useConvert } from './lib/use-convert';
 import { useDiff } from './lib/use-diff';
 import { useQuery } from './lib/use-query';
 import { useSearch } from './lib/use-search';
+import { useSharedLink } from './lib/use-shared-link';
 import { useShortcuts } from './lib/use-shortcuts';
 import { useStats } from './lib/use-stats';
 import { useTabs } from './lib/use-tabs';
@@ -47,21 +48,16 @@ export function App() {
   const { report, request: requestStats } = useStats(client, root);
   const tabs = useTabs(status, editor.text);
   const [reveal, setReveal] = useState<Span | null>(null);
-  const sharedRef = useRef(false);
   const [mode, setMode] = useState<PaneMode>('tree');
   const diffState = useDiff(client, status);
   const convertState = useConvert(client, status, mode === 'convert');
   const queryState = useQuery(client, status, mode === 'query');
   const validateState = useValidate(client, status);
 
-  useEffect(() => {
-    if (sharedRef.current) return;
-    const shared = decodeShare(window.location.hash);
-    if (shared === null) return;
-    sharedRef.current = true;
+  useSharedLink((shared) => {
     editor.loadText(shared);
     void applyText(shared, messages.sharedName);
-  }, [editor, applyText, messages]);
+  });
 
   const handleFile = useCallback(
     (file: File) => {
@@ -86,13 +82,14 @@ export function App() {
   }, [canEdit, applyOptions]);
 
   const share = useCallback(() => {
-    const { hash, failure } = encodeShare(editor.text);
-    if (hash === null) {
-      notify(messages.shareFailure[failure ?? 'empty']);
-      return;
-    }
-    const { origin, pathname } = window.location;
-    copyText(`${origin}${pathname}${hash}`, messages.linkCopied);
+    void encodeShare(editor.text).then(({ hash, failure }) => {
+      if (hash === null) {
+        notify(messages.shareFailure[failure ?? 'empty']);
+        return;
+      }
+      const { origin, pathname } = window.location;
+      copyText(`${origin}${pathname}${hash}`, messages.linkCopied);
+    });
   }, [editor.text, copyText, notify, messages]);
 
   useShortcuts([
