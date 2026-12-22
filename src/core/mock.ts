@@ -65,7 +65,11 @@ class MockBuilder {
 
   private buildObject(schema: JsonSchema, { ancestors }: Place): unknown {
     const required = new Set(isArrayValue(schema['required']) ? schema['required'] : []);
-    const entries = this.propertiesOf(schema).flatMap(([key, property]) => {
+    const declared = new Map(this.propertiesOf(schema));
+    for (const key of required) {
+      if (typeof key === 'string' && !declared.has(key)) declared.set(key, {});
+    }
+    const entries = [...declared].flatMap(([key, property]) => {
       const value = this.build(property, { key, ancestors });
       if (value !== OMITTED) return [[key, value] as const];
       return required.has(key) ? [[key, null] as const] : [];

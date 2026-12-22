@@ -74,7 +74,7 @@ function rangeOf(schema: JsonSchema): { min: number; max: number } {
   const min = numberIn(schema, 'exclusiveMinimum') ?? numberIn(schema, 'minimum');
   const max = numberIn(schema, 'exclusiveMaximum') ?? numberIn(schema, 'maximum');
   if (max === null) return { min: min ?? 0, max: (min ?? 0) + MAX_INT };
-  return { min: min ?? Math.min(0, max - MAX_INT), max };
+  return { min: min ?? (max > 0 ? 0 : max - MAX_INT), max };
 }
 
 function stepFor(schema: JsonSchema, key: string): number {

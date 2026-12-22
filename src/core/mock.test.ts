@@ -170,6 +170,17 @@ describe('mock: desde un JSON Schema escrito a mano', () => {
     expect(validateSchema(mock, SCHEMA, 20).errors).toEqual([]);
   });
 
+  it('genera las claves obligatorias que el esquema no describe', () => {
+    const mock = generateMock({ required: ['codigo'], type: 'object' }, OPTIONS);
+    expect(Object.keys(mock as object)).toEqual(['codigo']);
+  });
+
+  it('un maximo positivo no produce valores negativos', () => {
+    const schema = { items: { type: 'number', maximum: 200 } };
+    const mock = generateMock(schema, { count: 100, seed: 1 }) as number[];
+    expect(Math.min(...mock)).toBeGreaterThanOrEqual(0);
+  });
+
   it('termina con un esquema recursivo aunque se pidan muchos elementos', () => {
     const tree = {
       type: 'object',
