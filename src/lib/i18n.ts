@@ -6,6 +6,7 @@ import type { Theme } from './use-theme';
 import type { FailureCode } from '../core/failure';
 import type { RepairKind } from '../core/repair';
 import type { ShareFailure } from './share-url';
+import type { QueryLanguage } from './use-query';
 
 export type Locale = 'es' | 'en';
 
@@ -83,12 +84,15 @@ export interface Messages {
   truncatedPreview: (chars: string) => string;
   loss: Record<LossKind, string>;
 
-  queryPlaceholder: string;
-  queryLabel: string;
+  queryLanguage: string;
+  queryPlaceholder: Record<QueryLanguage, string>;
+  queryLabel: Record<QueryLanguage, string>;
   examples: string;
   querying: string;
   noMatches: string;
   queryResults: string;
+  noOutput: string;
+  outputTruncated: string;
 
   against: (name: string) => string;
   validating: string;
@@ -108,6 +112,7 @@ export interface Messages {
   pathCopied: string;
   valueCopied: string;
   conversionCopied: string;
+  resultCopied: string;
   linkCopied: string;
   shareFailure: Record<ShareFailure, string>;
   language: string;
@@ -215,12 +220,18 @@ const ES: Messages = {
     schemaTruncated: 'El documento es demasiado profundo o variado: el esquema esta recortado',
   },
 
-  queryPlaceholder: 'Consulta JSONPath, por ejemplo $..price',
-  queryLabel: 'Consulta JSONPath',
+  queryLanguage: 'Lenguaje de consulta',
+  queryPlaceholder: {
+    jsonpath: 'Consulta JSONPath, por ejemplo $..price',
+    jq: 'Programa jq, por ejemplo .users | map(.name)',
+  },
+  queryLabel: { jsonpath: 'Consulta JSONPath', jq: 'Programa jq' },
   examples: 'ejemplos',
   querying: 'Consultando...',
   noMatches: 'Sin coincidencias.',
   queryResults: 'Resultados de la consulta',
+  noOutput: 'El programa no produce ningún resultado.',
+  outputTruncated: 'La salida es demasiado grande y está recortada, también al copiar o descargar.',
 
   against: (name) => `contra ${name}`,
   validating: 'Validando...',
@@ -270,6 +281,10 @@ const ES: Messages = {
     'query-bracket': 'Falta el corchete de cierre',
     'query-index': 'Indice no valido',
     'query-bound': 'Limite no valido',
+    'jq-too-large': 'jq solo admite documentos de hasta 5 MB. Usa JSONPath para este documento',
+    'jq-timeout': 'El programa jq tardó más de 10 segundos y se detuvo',
+    'jq-superseded': 'Una consulta más reciente sustituyó a esta',
+    'jq-crashed': 'jq agotó la memoria o falló. Prueba con un programa más acotado',
   },
 
   repair: 'Reparar',
@@ -289,6 +304,7 @@ const ES: Messages = {
   pathCopied: 'Ruta copiada al portapapeles',
   valueCopied: 'Valor copiado al portapapeles',
   conversionCopied: 'Conversion copiada al portapapeles',
+  resultCopied: 'Resultado copiado al portapapeles',
   linkCopied: 'Enlace copiado. El fragmento nunca llega al servidor.',
   shareFailure: {
     empty: 'No hay nada que compartir',
@@ -399,12 +415,18 @@ const EN: Messages = {
     schemaTruncated: 'The document is too deep or too varied: the schema is truncated',
   },
 
-  queryPlaceholder: 'JSONPath query, for example $..price',
-  queryLabel: 'JSONPath query',
+  queryLanguage: 'Query language',
+  queryPlaceholder: {
+    jsonpath: 'JSONPath query, for example $..price',
+    jq: 'jq program, for example .users | map(.name)',
+  },
+  queryLabel: { jsonpath: 'JSONPath query', jq: 'jq program' },
   examples: 'examples',
   querying: 'Querying...',
   noMatches: 'No matches.',
   queryResults: 'Query results',
+  noOutput: 'The program produces no output.',
+  outputTruncated: 'The output is too large and has been cut, for copy and download as well.',
 
   against: (name) => `against ${name}`,
   validating: 'Validating...',
@@ -453,6 +475,10 @@ const EN: Messages = {
     'query-bracket': 'The closing bracket is missing',
     'query-index': 'Invalid index',
     'query-bound': 'Invalid bound',
+    'jq-too-large': 'jq only takes documents up to 5 MB. Use JSONPath for this one',
+    'jq-timeout': 'The jq program ran for more than 10 seconds and was stopped',
+    'jq-superseded': 'A newer query replaced this one',
+    'jq-crashed': 'jq ran out of memory or failed. Try a narrower program',
   },
 
   repair: 'Repair',
@@ -471,6 +497,7 @@ const EN: Messages = {
   pathCopied: 'Path copied to the clipboard',
   valueCopied: 'Value copied to the clipboard',
   conversionCopied: 'Conversion copied to the clipboard',
+  resultCopied: 'Result copied to the clipboard',
   linkCopied: 'Link copied. The fragment never reaches a server.',
   shareFailure: {
     empty: 'There is nothing to share',

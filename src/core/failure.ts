@@ -17,6 +17,10 @@ export const FAILURE_CODES = [
   'query-bracket',
   'query-index',
   'query-bound',
+  'jq-too-large',
+  'jq-timeout',
+  'jq-superseded',
+  'jq-crashed',
 ] as const;
 
 export type FailureCode = (typeof FAILURE_CODES)[number];

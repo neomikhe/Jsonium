@@ -1,70 +1,86 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { messageOf } from '../core/error-message';
 import { isCancelled } from '../core/failure';
+import type { JqOutput } from '../core/jq-engine';
 import type { QueryResult } from '../core/jsonpath';
 import { QUERY_MAX_RESULTS } from '../core/limits';
 import type { DocumentClient } from './document-client';
+import type { DocumentStatus } from './use-document';
 
 const QUERY_DEBOUNCE_MS = 250;
 
-interface QueryState {
-  expression: string;
+export const QUERY_LANGUAGES = ['jsonpath', 'jq'] as const;
+
+export type QueryLanguage = (typeof QUERY_LANGUAGES)[number];
+
+interface QueryOutcome {
   result: QueryResult | null;
+  jqOutput: JqOutput | null;
   error: string | null;
   isRunning: boolean;
+}
+
+export interface QueryState extends QueryOutcome {
+  language: QueryLanguage;
+  expression: string;
+  setLanguage: (language: QueryLanguage) => void;
   setExpression: (expression: string) => void;
 }
 
-export function useQuery(client: DocumentClient, isReady: boolean): QueryState {
-  const [expression, setExpression] = useState('');
-  const [result, setResult] = useState<QueryResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
-  const timerRef = useRef<number | null>(null);
+const IDLE: QueryOutcome = { result: null, jqOutput: null, error: null, isRunning: false };
 
-  useEffect(
-    () => () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    },
-    [],
-  );
+export function useQuery(
+  client: DocumentClient,
+  status: DocumentStatus,
+  isActive: boolean,
+): QueryState {
+  const [language, setLanguage] = useState<QueryLanguage>('jsonpath');
+  const [expressions, setExpressions] = useState({ jsonpath: '', jq: '' });
+  const [outcome, setOutcome] = useState<QueryOutcome>(IDLE);
 
-  const run = useCallback(
-    (next: string) => {
-      setIsRunning(true);
-      void client
-        .query(next, QUERY_MAX_RESULTS)
-        .then((found) => {
-          setResult(found);
-          setError(null);
-        })
-        .catch((cause: unknown) => {
-          if (isCancelled(cause)) return;
-          setError(messageOf(cause));
-          setResult(null);
-        })
-        .finally(() => {
-          setIsRunning(false);
+  const expression = expressions[language];
+  const revision = status.state === 'ready' ? status.revision : null;
+
+  useEffect(() => {
+    if (!isActive) return undefined;
+    if (revision === null || expression.trim() === '') {
+      setOutcome(IDLE);
+      return undefined;
+    }
+    let isCurrent = true;
+    const timer = window.setTimeout(() => {
+      setOutcome({ ...IDLE, isRunning: true });
+      void execute(client, language, expression)
+        .catch(toFailedOutcome)
+        .then((next) => {
+          if (isCurrent) setOutcome(next);
         });
-    },
-    [client],
-  );
+    }, QUERY_DEBOUNCE_MS);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [client, language, expression, revision, isActive]);
 
-  const update = useCallback(
+  const setExpression = useCallback(
     (next: string) => {
-      setExpression(next);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-      if (next.trim() === '' || !isReady) {
-        setResult(null);
-        setError(null);
-        return;
-      }
-      timerRef.current = window.setTimeout(() => {
-        run(next);
-      }, QUERY_DEBOUNCE_MS);
+      setExpressions((current) => ({ ...current, [language]: next }));
     },
-    [isReady, run],
+    [language],
   );
 
-  return { expression, result, error, isRunning, setExpression: update };
+  return { ...outcome, language, expression, setLanguage, setExpression };
+}
+
+async function execute(
+  client: DocumentClient,
+  language: QueryLanguage,
+  expression: string,
+): Promise<QueryOutcome> {
+  if (language === 'jq') return { ...IDLE, jqOutput: await client.jq(expression) };
+  return { ...IDLE, result: await client.query(expression, QUERY_MAX_RESULTS) };
+}
+
+function toFailedOutcome(cause: unknown): QueryOutcome {
+  return isCancelled(cause) ? IDLE : { ...IDLE, error: messageOf(cause) };
 }

@@ -2,6 +2,7 @@ import type { Language } from './codegen';
 import type { ConvertFormat, ConvertOutput } from './convert';
 import type { DiffOptions, DiffResult } from './diff';
 import type { InferResult } from './infer-schema';
+import type { JqOutput } from './jq-engine';
 import type { QueryResult } from './jsonpath';
 import type { ValidationResult } from './validate-schema';
 import type { RepairResult } from './repair';
@@ -27,6 +28,7 @@ export type WorkerRequest =
   | { id: number; type: 'convert'; format: ConvertFormat }
   | { id: number; type: 'importFile'; file: File; format: ConvertFormat }
   | { id: number; type: 'query'; expression: string; limit: number }
+  | { id: number; type: 'jq'; program: string }
   | { id: number; type: 'inferSchema' }
   | { id: number; type: 'validate'; file: File; limit: number }
   | { id: number; type: 'codegen'; language: Language }
@@ -53,6 +55,7 @@ export type WorkerResponse =
   | { id: number; ok: true; type: 'convert'; result: ConvertOutput }
   | { id: number; ok: true; type: 'importFile'; result: ParseResult }
   | { id: number; ok: true; type: 'query'; result: QueryResult }
+  | { id: number; ok: true; type: 'jq'; result: JqOutput }
   | { id: number; ok: true; type: 'inferSchema'; result: InferResult }
   | { id: number; ok: true; type: 'validate'; result: ValidationResult }
   | { id: number; ok: true; type: 'codegen'; result: string }
@@ -77,6 +80,7 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set<RequestType>([
   'convert',
   'importFile',
   'query',
+  'jq',
   'inferSchema',
   'validate',
   'codegen',

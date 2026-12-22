@@ -962,6 +962,23 @@ body {
   font-weight: 600;
 }
 
+.query__bar {
+  display: flex;
+  flex-shrink: 0;
+  gap: calc(var(--space) / 2);
+}
+
+.query__bar .search__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.jq__error {
+  flex-shrink: 0;
+  overflow-x: auto;
+  font-family: inherit;
+}
+
 .examples {
   display: flex;
   flex-shrink: 0;

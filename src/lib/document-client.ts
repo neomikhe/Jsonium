@@ -2,6 +2,7 @@ import type { Language } from '../core/codegen';
 import type { ConvertFormat, ConvertOutput } from '../core/convert';
 import type { DiffOptions, DiffResult } from '../core/diff';
 import type { InferResult } from '../core/infer-schema';
+import type { JqOutput } from '../core/jq-engine';
 import type { QueryResult } from '../core/jsonpath';
 import type { ValidationResult } from '../core/validate-schema';
 import { DocumentFailure } from '../core/failure';
@@ -117,6 +118,10 @@ export class DocumentClient {
 
   query(expression: string, limit: number): Promise<QueryResult> {
     return this.send<QueryResult>((id) => ({ id, type: 'query', expression, limit }));
+  }
+
+  jq(program: string): Promise<JqOutput> {
+    return this.send<JqOutput>((id) => ({ id, type: 'jq', program }));
   }
 
   inferSchema(): Promise<InferResult> {

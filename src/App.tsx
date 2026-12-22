@@ -50,7 +50,7 @@ export function App() {
   const [mode, setMode] = useState<PaneMode>('tree');
   const diffState = useDiff(client, status);
   const convertState = useConvert(client, status, mode === 'convert');
-  const queryState = useQuery(client, status.state === 'ready');
+  const queryState = useQuery(client, status, mode === 'query');
   const validateState = useValidate(client, status);
 
   useEffect(() => {
@@ -162,6 +162,10 @@ export function App() {
     downloadText(text, `jsonium.${extensionFor(format)}`);
   }, []);
 
+  const downloadQuery = useCallback((text: string) => {
+    downloadText(text, 'jsonium-query.json');
+  }, []);
+
   const openTab = useCallback(
     (id: string) => {
       void tabs
@@ -263,6 +267,7 @@ export function App() {
               onRevealPath={revealPath}
               onExportDiff={exportDiff}
               onDownload={downloadConversion}
+              onDownloadQuery={downloadQuery}
             />
           </section>
         </main>

@@ -6,14 +6,18 @@ import { diff } from '../core/diff';
 import { messageOf } from '../core/error-message';
 import { DocumentFailure } from '../core/failure';
 import { inferSchema } from '../core/infer-schema';
+import type { JqOutput } from '../core/jq-engine';
+import { JqRunner } from '../core/jq-runner';
+import type { JqWorkerLike } from '../core/jq-runner';
 import { queryPath } from '../core/jsonpath';
 import {
   CHILDREN_PAGE_SIZE,
   COPY_MAX_CHARS,
   EDITOR_MAX_BYTES,
   INDENT_SPACES,
+  JQ_MAX_BYTES,
+  MOCK_SEED,
 } from '../core/limits';
-import { MOCK_SEED } from '../core/limits';
 import { generateMock } from '../core/mock';
 import { NodeRegistry } from '../core/node-registry';
 import { buildTrail } from '../core/trail';
@@ -27,6 +31,8 @@ import { computeStats } from '../core/stats';
 import { summarize } from '../core/summary';
 import { validateSchema } from '../core/validate-schema';
 import type { NodeId, NodeSummary, ParseResult } from '../core/types';
+import { spawnWorker } from '../lib/spawn-worker';
+import jqWorkerUrl from './jq.worker?worker&url';
 
 interface WorkerScope {
   postMessage: (message: WorkerResponse) => void;
@@ -46,6 +52,7 @@ type SearchRequest = Extract<WorkerRequest, { type: 'search' }>;
 type DiffRequest = Extract<WorkerRequest, { type: 'diff' }>;
 type ConvertRequest = Extract<WorkerRequest, { type: 'convert' }>;
 type QueryRequest = Extract<WorkerRequest, { type: 'query' }>;
+type JqProgramRequest = Extract<WorkerRequest, { type: 'jq' }>;
 type ImportRequest = Extract<WorkerRequest, { type: 'importFile' }>;
 type ValidateRequest = Extract<WorkerRequest, { type: 'validate' }>;
 type CodegenRequest = Extract<WorkerRequest, { type: 'codegen' }>;
@@ -58,6 +65,7 @@ const registry = new NodeRegistry();
 let mainRootId: NodeId = 0;
 const main: Slot = { value: null, bytes: 0, isLoaded: false };
 const compare: Slot = { value: null, bytes: 0, isLoaded: false };
+const jqRunner = new JqRunner(() => spawnWorker(jqWorkerUrl) as unknown as JqWorkerLike);
 
 function parseTimed(slot: Slot, text: string, sizeBytes: number): number {
   const startedAt = performance.now();
@@ -173,6 +181,12 @@ function runQuery(request: QueryRequest): ReturnType<typeof queryPath> {
   return queryPath(requireMain(), request.expression, request.limit);
 }
 
+async function runJq(request: JqProgramRequest): Promise<JqOutput> {
+  const document = requireMain();
+  if (main.bytes > JQ_MAX_BYTES) throw new DocumentFailure('jq-too-large');
+  return jqRunner.run(serialize(document, { indent: 0, sortKeys: false }), request.program);
+}
+
 function runSearch(request: SearchRequest): ReturnType<typeof search> {
   return search(requireMain(), { query: request.query, limit: request.limit });
 }
@@ -259,6 +273,8 @@ async function handleRequest(request: WorkerRequest): Promise<WorkerResponse> {
       return { id, ok: true, type: 'importFile', result: await runImport(request) };
     case 'query':
       return { id, ok: true, type: 'query', result: runQuery(request) };
+    case 'jq':
+      return { id, ok: true, type: 'jq', result: await runJq(request) };
     case 'inferSchema':
       return { id, ok: true, type: 'inferSchema', result: inferSchema(requireMain()) };
     case 'validate':

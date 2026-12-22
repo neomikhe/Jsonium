@@ -1,12 +1,12 @@
 import type { ConvertOutput } from '../core/convert';
 import type { OutputFormat } from '../lib/use-convert';
 import type { DiffResult } from '../core/diff';
-import type { QueryResult } from '../core/jsonpath';
 import type { ValidationResult } from '../core/validate-schema';
 import type { SearchResult } from '../core/search';
 import type { NodeId, NodeSummary } from '../core/types';
 import type { GapDirection, TreeRow } from '../lib/tree-rows';
 import type { DocumentStatus } from '../lib/use-document';
+import type { QueryState } from '../lib/use-query';
 import { useMessages } from '../lib/i18n';
 import { PANE_MODES } from '../lib/pane-mode';
 import type { PaneMode } from '../lib/pane-mode';
@@ -48,14 +48,6 @@ export interface ConvertBinding {
   setMockCount: (count: number) => void;
 }
 
-export interface QueryBinding {
-  expression: string;
-  result: QueryResult | null;
-  error: string | null;
-  isRunning: boolean;
-  setExpression: (expression: string) => void;
-}
-
 export interface ValidateBinding {
   schemaName: string | null;
   result: ValidationResult | null;
@@ -87,7 +79,7 @@ interface DocumentPaneProps {
   search: SearchBinding;
   diff: DiffBinding;
   convert: ConvertBinding;
-  query: QueryBinding;
+  query: QueryState;
   validate: ValidateBinding;
   actions: NodeActionBinding;
   mode: PaneMode;
@@ -96,11 +88,12 @@ interface DocumentPaneProps {
   onRevealPath: (path: string) => void;
   onExportDiff: (result: DiffResult) => void;
   onDownload: (text: string, format: OutputFormat) => void;
+  onDownloadQuery: (text: string) => void;
 }
 
 export function DocumentPane(props: DocumentPaneProps) {
   const { status, tree, search, diff, convert, query, validate, actions, mode } = props;
-  const { onModeChange, onFile, onRevealPath, onExportDiff, onDownload } = props;
+  const { onModeChange, onFile, onRevealPath, onExportDiff, onDownload, onDownloadQuery } = props;
   const messages = useMessages();
 
   if (status.state === 'empty') return <DropZone onFile={onFile} />;
@@ -141,12 +134,12 @@ export function DocumentPane(props: DocumentPaneProps) {
 
       {mode === 'query' && (
         <QueryPanel
-          expression={query.expression}
-          result={query.result}
-          error={query.error}
-          isRunning={query.isRunning}
-          onExpressionChange={query.setExpression}
+          query={query}
           onReveal={onRevealPath}
+          onCopy={(text) => {
+            actions.onCopyText(text, messages.resultCopied);
+          }}
+          onDownload={onDownloadQuery}
         />
       )}
 
