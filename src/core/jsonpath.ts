@@ -1,6 +1,6 @@
 import { ROOT_PATH, pathFrom } from './json-path';
 import { DocumentFailure } from './failure';
-import { kindOf, previewOf } from './json-value';
+import { isArrayValue, kindOf, previewOf } from './json-value';
 import { pushReversed } from './stack';
 import type { WalkFrame } from './walk';
 import { childFrames } from './walk';
@@ -18,11 +18,18 @@ export interface QueryResult {
   scanMs: number;
 }
 
+interface Slice {
+  kind: 'slice';
+  from: number | null;
+  to: number | null;
+  step: number;
+}
+
 type Segment =
   | { kind: 'key'; name: string }
   | { kind: 'index'; at: number }
   | { kind: 'wildcard' }
-  | { kind: 'slice'; from: number | null; to: number | null }
+  | Slice
   | { kind: 'descend'; name: string };
 
 interface Step {
@@ -33,6 +40,7 @@ interface Step {
 const DOUBLE_QUOTE = '"';
 const QUOTES = new Set(["'", DOUBLE_QUOTE]);
 const BACKSLASH = '\\';
+const INTEGER = /^-?\d+$/;
 const NAME_CHAR = /[\p{L}\p{N}_$-]/u;
 
 export function queryPath(root: unknown, expression: string, limit: number): QueryResult {
@@ -66,10 +74,9 @@ function applySegment(frame: WalkFrame, segment: Segment): WalkFrame[] {
   const children = childFrames(frame);
   if (segment.kind === 'wildcard') return children;
   if (segment.kind === 'key') return children.filter((child) => keyOf(child) === segment.name);
-  if (segment.kind === 'index') return atIndex(children, segment.at);
-  if (segment.kind === 'slice')
-    return children.slice(sliceStart(segment, children.length), sliceEnd(segment, children.length));
-  return descend(frame, segment.name);
+  if (segment.kind === 'descend') return descend(frame, segment.name);
+  if (!isArrayValue(frame.value)) return [];
+  return segment.kind === 'index' ? atIndex(children, segment.at) : sliceOf(children, segment);
 }
 
 function atIndex(children: readonly WalkFrame[], at: number): WalkFrame[] {
@@ -78,14 +85,20 @@ function atIndex(children: readonly WalkFrame[], at: number): WalkFrame[] {
   return child === undefined ? [] : [child];
 }
 
-function sliceStart(segment: Extract<Segment, { kind: 'slice' }>, total: number): number {
-  if (segment.from === null) return 0;
-  return segment.from < 0 ? total + segment.from : segment.from;
-}
-
-function sliceEnd(segment: Extract<Segment, { kind: 'slice' }>, total: number): number {
-  if (segment.to === null) return total;
-  return segment.to < 0 ? total + segment.to : segment.to;
+function sliceOf(children: readonly WalkFrame[], { from, to, step }: Slice): WalkFrame[] {
+  if (step === 0) return [];
+  const isForward = step > 0;
+  const [first, last] = isForward ? [0, children.length] : [-1, children.length - 1];
+  const bound = (at: number | null, missing: number) => {
+    if (at === null) return missing;
+    return Math.min(Math.max(at < 0 ? children.length + at : at, first), last);
+  };
+  const start = bound(from, isForward ? first : last);
+  const end = bound(to, isForward ? last : first);
+  const count = Math.max(0, Math.ceil((end - start) / step));
+  return Array.from({ length: count }, (_, turn) => children[start + turn * step]).filter(
+    (child) => child !== undefined,
+  );
 }
 
 function descend(frame: WalkFrame, name: string): WalkFrame[] {
@@ -173,9 +186,8 @@ function parseBracket(inner: string): Segment {
   if (inner === '*') return { kind: 'wildcard' };
   if (QUOTES.has(inner[0] ?? '')) return { kind: 'key', name: unquote(inner) };
   if (inner.includes(':')) return parseSlice(inner);
-  const at = Number(inner);
-  if (!Number.isInteger(at)) throw new DocumentFailure('query-index', inner);
-  return { kind: 'index', at };
+  if (!INTEGER.test(inner)) throw new DocumentFailure('query-index', inner);
+  return { kind: 'index', at: Number(inner) };
 }
 
 function unquote(quoted: string): string {
@@ -192,16 +204,16 @@ function dropEscapes(quoted: string): string {
 }
 
 function parseSlice(inner: string): Segment {
-  const [from, to] = inner.split(':');
-  return { kind: 'slice', from: toBound(from), to: toBound(to) };
+  const [from, to, step, ...extra] = inner.split(':');
+  if (extra.length > 0) throw new DocumentFailure('query-bound', extra.join(':'));
+  return { kind: 'slice', from: toBound(from), to: toBound(to), step: toBound(step) ?? 1 };
 }
 
 function toBound(text: string | undefined): number | null {
   const trimmed = text?.trim() ?? '';
   if (trimmed === '') return null;
-  const value = Number(trimmed);
-  if (!Number.isInteger(value)) throw new DocumentFailure('query-bound', trimmed);
-  return value;
+  if (!INTEGER.test(trimmed)) throw new DocumentFailure('query-bound', trimmed);
+  return Number(trimmed);
 }
 
 function readName(source: string, start: number): number {

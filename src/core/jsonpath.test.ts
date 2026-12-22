@@ -189,3 +189,36 @@ describe('jsonpath: limites y robustez', () => {
     expect(Object.prototype).not.toHaveProperty('x');
   });
 });
+
+describe('jsonpath: rangos segun RFC 9535', () => {
+  const letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  it.each([
+    ['$[1:3]', 'bc'],
+    ['$[5:]', 'fg'],
+    ['$[1:5:2]', 'bd'],
+    ['$[5:1:-2]', 'fd'],
+    ['$[::-1]', 'gfedcba'],
+    ['$[-2:]', 'fg'],
+    ['$[-20:]', 'abcdefg'],
+    ['$[:-20]', ''],
+    ['$[:20]', 'abcdefg'],
+    ['$[5:2]', ''],
+    ['$[::0]', ''],
+  ])('%s', (expression, expected) => {
+    const found = queryPath(letters, expression, 50).matches.map(
+      (match) => JSON.parse(match.preview) as string,
+    );
+    expect(found.join('')).toBe(expected);
+  });
+
+  it('un indice o un rango no seleccionan claves de un objeto', () => {
+    expect(paths('$[0]', { a: 1 })).toEqual([]);
+    expect(paths('$[0:1]', { a: 1 })).toEqual([]);
+  });
+
+  it('rechaza el corchete vacio y los rangos mal formados', () => {
+    expect(failureOf('$[]')?.code).toBe('query-index');
+    expect(failureOf('$[0x1]')?.code).toBe('query-index');
+    expect(failureOf('$[0:1:2:3]')?.code).toBe('query-bound');
+  });
+});
