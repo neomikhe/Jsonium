@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, generateTypes } from './codegen';
 import type { Language } from './codegen';
+import { pascalCase } from './codegen-names';
 import { collectTypes } from './codegen-types';
 import { inferSchema } from './infer-schema';
 
 function typesFor(value: unknown, language: Language): string {
-  return generateTypes(inferSchema(value).schema, language);
+  return generateTypes(inferSchema(value).schema, language).text;
 }
 
 const SAMPLE = {
@@ -18,19 +19,19 @@ const SAMPLE = {
 
 describe('codegen: recoleccion de tipos', () => {
   it('nombra la raiz y singulariza los elementos de un array', () => {
-    const names = collectTypes(inferSchema(SAMPLE).schema).map((type) => type.name);
+    const names = collectTypes(inferSchema(SAMPLE).schema).types.map((type) => type.name);
     expect(names).toEqual(['Root', 'User', 'Address']);
   });
 
   it('evita colisiones de nombres', () => {
     const value = { a: { thing: { x: 1 } }, b: { thing: { y: 1 } } };
-    const names = collectTypes(inferSchema(value).schema).map((type) => type.name);
+    const names = collectTypes(inferSchema(value).schema).types.map((type) => type.name);
     expect(new Set(names).size).toBe(names.length);
   });
 
   it('devuelve vacio si el esquema no es objeto', () => {
-    expect(collectTypes('no soy un esquema')).toEqual([]);
-    expect(collectTypes(null)).toEqual([]);
+    expect(collectTypes('no soy un esquema').types).toEqual([]);
+    expect(collectTypes(null).types).toEqual([]);
   });
 });
 
@@ -248,7 +249,7 @@ describe('codegen: casos limite', () => {
   it('acota el numero de tipos generados', () => {
     const wide: Record<string, unknown> = {};
     for (let index = 0; index < 400; index += 1) wide[`k${index}`] = { nested: index };
-    expect(collectTypes(inferSchema(wide).schema).length).toBeLessThanOrEqual(200);
+    expect(collectTypes(inferSchema(wide).schema).types.length).toBeLessThanOrEqual(200);
   });
 
   it('trata __proto__ como una propiedad normal', () => {
@@ -261,5 +262,34 @@ describe('codegen: casos limite', () => {
 describe('codegen: caracteres que alteran la lectura', () => {
   it.each(LANGUAGES)('escapa los controles bidireccionales en %s', (language) => {
     expect(typesFor({ 'nivel\u202eadmin': 1 }, language)).not.toContain('\u202e');
+  });
+});
+
+describe('codegen: nombres que chocan con el lenguaje', () => {
+  it.each(['system', 'true', 'decoder', 'jsonPropertyName'])('renombra el tipo %s', (key) => {
+    const name = pascalCase(key);
+    const output = typesFor({ [key]: { v: 1 } }, 'csharp');
+    expect(output).toContain(`record ${name}2`);
+    expect(output).not.toMatch(new RegExp(`record ${name}$`, 'm'));
+  });
+
+  it('no declara en C# propiedades que ya tiene un record', () => {
+    const output = typesFor({ clone: 1, equals: 2, toString: 3 }, 'csharp');
+    for (const name of ['Clone_', 'Equals_', 'ToString_']) expect(output).toContain(` ${name} {`);
+  });
+
+  it('avisa en Go de las claves que una etiqueta no puede expresar', () => {
+    const output = typesFor({ 'a,b': 1, 'c"d': 2, normal: 3 }, 'go');
+    expect(output).toContain('AB float64 `json:"-"` // encoding/json: "a,b"');
+    expect(output).toContain('CD float64 `json:"-"` // encoding/json: "c\\"d"');
+    expect(output).toContain('Normal float64 `json:"normal"`');
+  });
+
+  it('indica cuando se alcanza el limite de tipos', () => {
+    const wide = Object.fromEntries(
+      Array.from({ length: 400 }, (_, index) => [`k${index}`, { nested: index }]),
+    );
+    expect(generateTypes(inferSchema(wide).schema, 'go').isTruncated).toBe(true);
+    expect(generateTypes(inferSchema(SAMPLE).schema, 'go').isTruncated).toBe(false);
   });
 });

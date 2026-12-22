@@ -88,6 +88,8 @@ const GO: Notation = {
   optional: (base) => (base === 'any' || base.startsWith('[]') ? base : `*${base}`),
 };
 
+const GO_TAG_NAME = /^[\p{L}\p{Nd}!#$%&()*+\-./:;<=>?@[\]^_{|}~ ]+$/u;
+
 const go: Emitter = {
   emitType: (type) => {
     const lines = renderFields(type, GO, { toName: goName, reserved: '' }).map(
@@ -103,12 +105,12 @@ function goName(key: string): string {
   return /^\p{Lu}/u.test(name) ? name : `X${name.replace(/^_/, '')}`;
 }
 
-// En encoding/json la etiqueta "-" descarta el campo: la coma final la convierte en un nombre
+// encoding/json descarta el campo con la etiqueta "-" y no admite nombres con comas o comillas
 function goTag({ key, isRequired }: RenderedField): string {
+  if (!GO_TAG_NAME.test(key)) return `\`json:"-"\` // encoding/json: ${quoted(key, plainEscape)}`;
   const options = isRequired ? '' : ',omitempty';
   const name = key === '-' && isRequired ? '-,' : `${key}${options}`;
-  const tag = `json:${quoted(name, plainEscape)}`;
-  return tag.includes('`') ? quoted(tag, plainEscape) : `\`${tag}\``;
+  return `\`json:"${name}"\``;
 }
 
 const PYTHON: Notation = {
@@ -205,9 +207,12 @@ const CSHARP: Notation = {
   optional: questionMark,
 };
 
+const CSHARP_RECORD_MEMBERS =
+  'Clone Deconstruct EqualityContract Equals Finalize GetHashCode GetType MemberwiseClone PrintMembers ReferenceEquals ToString';
+
 const csharp: Emitter = {
   emitType: (type) => {
-    const naming = { toName: pascalCase, reserved: type.name };
+    const naming = { toName: pascalCase, reserved: `${type.name} ${CSHARP_RECORD_MEMBERS}` };
     const properties = renderFields(type, CSHARP, naming).map(
       ({ key, name, type: text, isRequired }) => {
         const modifier = isRequired ? 'required ' : '';

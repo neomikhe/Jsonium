@@ -108,12 +108,8 @@ function produce(
 ): Promise<ConvertOutput> {
   if (format === 'schema') return client.inferSchema().then(toSchemaOutput);
   if (format === 'mock') return client.mock(mock.count, mock.schema);
-  if (LANGUAGE_FORMATS.has(format)) return client.codegen(format as Language).then(toPlainOutput);
+  if (LANGUAGE_FORMATS.has(format)) return client.codegen(format as Language);
   return client.convert(format as ConvertFormat);
-}
-
-function toPlainOutput(text: string): ConvertOutput {
-  return { text, losses: [], failure: null };
 }
 
 function toSchemaOutput(result: InferResult): ConvertOutput {

@@ -63,7 +63,7 @@ export type WorkerResponse =
   | { id: number; ok: true; type: 'jq'; result: JqOutput }
   | { id: number; ok: true; type: 'inferSchema'; result: InferResult }
   | { id: number; ok: true; type: 'validate'; result: ValidationResult }
-  | { id: number; ok: true; type: 'codegen'; result: string }
+  | { id: number; ok: true; type: 'codegen'; result: ConvertOutput }
   | { id: number; ok: true; type: 'stats'; result: DocumentStats }
   | { id: number; ok: true; type: 'branches'; result: BranchReport }
   | { id: number; ok: false; error: string };

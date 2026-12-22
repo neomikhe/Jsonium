@@ -14,11 +14,16 @@ export const LANGUAGES = [
 
 export type Language = (typeof LANGUAGES)[number];
 
-export function generateTypes(schema: unknown, language: Language): string {
-  const types = collectTypes(schema);
-  if (types.length === 0) return '';
+export interface GeneratedTypes {
+  text: string;
+  isTruncated: boolean;
+}
+
+export function generateTypes(schema: unknown, language: Language): GeneratedTypes {
+  const { types, isTruncated } = collectTypes(schema);
+  if (types.length === 0) return { text: '', isTruncated };
   const emitter = EMITTERS[language];
   const body = types.map(emitter.emitType).join('\n\n');
   const header = emitter.header(body);
-  return header === '' ? body : `${header}\n\n${body}`;
+  return { text: header === '' ? body : `${header}\n\n${body}`, isTruncated };
 }

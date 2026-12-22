@@ -6,7 +6,7 @@ const ROOT_NAME = 'Root';
 const IES_LENGTH = 3;
 const NULL_TYPE = 'null';
 const BUILT_IN_TYPES =
-  'Any Array Bool Boolean Codable Double Int Integer JSONValue JsonElement List Long Map None Object Option Optional Record Self String Type Vec';
+  'Any Array Bool Boolean Codable Debug Decoder Deserialize Double Encoder False Int Integer JSONValue JsonElement JsonProperty JsonPropertyName JsonPropertyNameAttribute List Long Map None Object Option Optional Record Self SerialName Serializable Serialize String System True Type Vec';
 
 export type TypeRef =
   | { kind: 'primitive'; name: string }
@@ -26,6 +26,11 @@ export interface NamedType {
   fields: TypeField[];
 }
 
+export interface TypeCollection {
+  types: NamedType[];
+  isTruncated: boolean;
+}
+
 interface Pending {
   name: string;
   schema: Record<string, unknown>;
@@ -33,8 +38,8 @@ interface Pending {
 
 const UNKNOWN: TypeRef = { kind: 'unknown' };
 
-export function collectTypes(schema: unknown): NamedType[] {
-  if (!isPlainRecord(schema)) return [];
+export function collectTypes(schema: unknown): TypeCollection {
+  if (!isPlainRecord(schema)) return { types: [], isTruncated: false };
   return new Collector().run(schema);
 }
 
@@ -42,13 +47,14 @@ class Collector {
   private readonly types: NamedType[] = [];
   private readonly taken = new Set(BUILT_IN_TYPES.split(' '));
   private readonly queue: Pending[] = [];
+  private isTruncated = false;
 
-  run(schema: Record<string, unknown>): NamedType[] {
+  run(schema: Record<string, unknown>): TypeCollection {
     this.refFor(schema, ROOT_NAME);
     for (const pending of this.queue) {
       this.types.push({ name: pending.name, fields: this.fieldsOf(pending.schema) });
     }
-    return this.types;
+    return { types: this.types, isTruncated: this.isTruncated };
   }
 
   private fieldsOf(schema: Record<string, unknown>): TypeField[] {
@@ -84,7 +90,11 @@ class Collector {
   }
 
   private namedRef(schema: Record<string, unknown>, suggested: string): TypeRef {
-    if (!isPlainRecord(schema['properties']) || this.queue.length >= MAX_TYPES) return UNKNOWN;
+    if (!isPlainRecord(schema['properties'])) return UNKNOWN;
+    if (this.queue.length >= MAX_TYPES) {
+      this.isTruncated = true;
+      return UNKNOWN;
+    }
     const name = uniqueName(pascalCase(suggested, 'Type'), this.taken);
     this.queue.push({ name, schema });
     return { kind: 'named', name };

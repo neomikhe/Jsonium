@@ -142,8 +142,8 @@ export class DocumentClient {
     return this.guard(this.send<ValidationResult>((id) => ({ id, type: 'validate', file, limit })));
   }
 
-  codegen(language: Language): Promise<string> {
-    return this.send<string>((id) => ({ id, type: 'codegen', language }));
+  codegen(language: Language): Promise<ConvertOutput> {
+    return this.send<ConvertOutput>((id) => ({ id, type: 'codegen', language }));
   }
 
   mock(count: number, schema: File | null): Promise<ConvertOutput> {

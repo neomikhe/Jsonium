@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConvertOutput } from '../core/convert';
 import type { WorkerRequest, WorkerResponse } from '../core/protocol';
 
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
@@ -160,9 +161,10 @@ describe('worker: las herramientas sobre el documento cargado', () => {
     const inferred = resultOf(await ask({ type: 'inferSchema' })) as { schema: { type: string } };
     expect(inferred.schema.type).toBe('object');
 
-    const types = resultOf(await ask({ type: 'codegen', language: 'typescript' })) as string;
-    expect(types).toContain('interface');
-    expect(types).toContain('users');
+    const types = resultOf(await ask({ type: 'codegen', language: 'typescript' })) as ConvertOutput;
+    expect(types.text).toContain('interface');
+    expect(types.text).toContain('users');
+    expect(types.losses).toEqual([]);
   });
 
   it('convierte a YAML cargando la libreria de forma perezosa', async () => {

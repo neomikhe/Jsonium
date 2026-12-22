@@ -243,7 +243,7 @@ const ES: Messages = {
     csvRaggedRows: 'Las filas no comparten claves: habrá celdas vacías',
     csvTypesLost: 'CSV es texto: números y booleanos vuelven como cadenas',
     mockRuleUnmet: 'El valor generado no cumple alguna regla del esquema',
-    schemaTruncated: 'El documento es demasiado profundo o variado: el esquema está recortado',
+    schemaTruncated: 'El documento es demasiado profundo o variado: el resultado está incompleto',
   },
 
   queryLanguage: 'Lenguaje de consulta',
@@ -467,7 +467,7 @@ const EN: Messages = {
     csvRaggedRows: 'Rows do not share keys: some cells will be empty',
     csvTypesLost: 'CSV is text: numbers and booleans come back as strings',
     mockRuleUnmet: 'The generated value does not satisfy one of the schema rules',
-    schemaTruncated: 'The document is too deep or too varied: the schema is truncated',
+    schemaTruncated: 'The document is too deep or too varied: the result is incomplete',
   },
 
   queryLanguage: 'Query language',

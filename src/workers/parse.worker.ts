@@ -2,7 +2,7 @@ import { measureBranches } from '../core/branches';
 import { childrenOf } from '../core/children';
 import { generateTypes } from '../core/codegen';
 import { analyzeConversion } from '../core/convert';
-import type { ConvertOutput } from '../core/convert';
+import type { ConvertLoss, ConvertOutput } from '../core/convert';
 import { diff } from '../core/diff';
 import { messageOf } from '../core/error-message';
 import { escapeText, unescapeText } from '../core/escape';
@@ -11,6 +11,7 @@ import { inferSchema } from '../core/infer-schema';
 import type { JqOutput } from '../core/jq-engine';
 import { JqRunner } from '../core/jq-runner';
 import type { JqWorkerLike } from '../core/jq-runner';
+import { ROOT_PATH } from '../core/json-path';
 import { queryPath } from '../core/jsonpath';
 import {
   CHILDREN_PAGE_SIZE,
@@ -123,24 +124,33 @@ async function runValidate(request: ValidateRequest): Promise<ReturnType<typeof 
   return validateSchema(document, schema, request.limit);
 }
 
-function runCodegen(request: CodegenRequest): string {
-  return generateTypes(inferSchema(requireMain()).schema, request.language);
+function runCodegen(request: CodegenRequest): ConvertOutput {
+  const inferred = inferSchema(requireMain());
+  const types = generateTypes(inferred.schema, request.language);
+  const losses = truncationOf(inferred.isTruncated || types.isTruncated);
+  return { text: types.text, losses, failure: null };
+}
+
+function truncationOf(isTruncated: boolean): ConvertLoss[] {
+  return isTruncated ? [{ kind: 'schemaTruncated', path: ROOT_PATH }] : [];
 }
 
 async function runMock(request: MockRequest): Promise<ConvertOutput> {
-  const schema = await mockSchema(request.schema);
+  const { schema, isTruncated } = await mockSchema(request.schema);
   const mock = generateMock(schema, { count: request.count, seed: MOCK_SEED });
-  const unmet = validateSchema(mock, schema, MOCK_MAX_WARNINGS).errors;
+  const unmet = validateSchema(mock, schema, MOCK_MAX_WARNINGS).errors.map(
+    ({ path }): ConvertLoss => ({ kind: 'mockRuleUnmet', path }),
+  );
   return {
     text: JSON.stringify(mock, null, INDENT_SPACES),
-    losses: unmet.map(({ path }) => ({ kind: 'mockRuleUnmet', path })),
+    losses: [...truncationOf(isTruncated), ...unmet],
     failure: null,
   };
 }
 
-async function mockSchema(file: File | null): Promise<unknown> {
-  if (file === null) return inferSchema(requireMain()).schema;
-  return JSON.parse(await file.text());
+async function mockSchema(file: File | null): Promise<{ schema: unknown; isTruncated: boolean }> {
+  if (file === null) return inferSchema(requireMain());
+  return { schema: JSON.parse(await file.text()), isTruncated: false };
 }
 
 function parseCompare(text: string, sizeBytes: number): CompareResult {
