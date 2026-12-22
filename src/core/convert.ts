@@ -17,7 +17,8 @@ export type LossKind =
   | 'csvNestedValue'
   | 'csvRaggedRows'
   | 'csvTypesLost'
-  | 'schemaTruncated';
+  | 'schemaTruncated'
+  | 'mockRuleUnmet';
 
 export interface ConvertOutput {
   text: string;

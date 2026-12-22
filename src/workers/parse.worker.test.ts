@@ -179,9 +179,20 @@ describe('worker: las herramientas sobre el documento cargado', () => {
   });
 
   it('genera mocks reproducibles', async () => {
-    const first = resultOf(await ask({ type: 'mock', count: 2 }));
-    const second = resultOf(await ask({ type: 'mock', count: 2 }));
-    expect(second).toBe(first);
+    const first = resultOf(await ask({ type: 'mock', count: 2, schema: null }));
+    const second = resultOf(await ask({ type: 'mock', count: 2, schema: null }));
+    expect(second).toEqual(first);
+  });
+
+  it('genera mocks de un esquema soltado y avisa de lo que no cumple', async () => {
+    const schema = { items: { type: 'string', pattern: '^[0-9]{4}$' }, minItems: 1 };
+    const file = new File([JSON.stringify(schema)], 'esquema.json');
+    const output = resultOf(await ask({ type: 'mock', count: 1, schema: file })) as {
+      text: string;
+      losses: unknown[];
+    };
+    expect(JSON.parse(output.text)).toHaveLength(1);
+    expect(output.losses).toEqual([{ kind: 'mockRuleUnmet', path: '$[0]' }]);
   });
 
   it('el rastro resuelve el token de emparejado del diff', async () => {

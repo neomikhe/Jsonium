@@ -34,6 +34,7 @@ export interface Messages {
   openAnother: string;
   dropCompare: string;
   dropSchema: string;
+  mockFromSchema: string;
 
   recentDocuments: string;
   forget: (name: string) => string;
@@ -156,6 +157,7 @@ const ES: Messages = {
   openAnother: 'Abrir otro documento',
   dropCompare: 'Suelta el documento con el que comparar',
   dropSchema: 'Suelta un JSON Schema para validar',
+  mockFromSchema: 'Usar un JSON Schema',
 
   recentDocuments: 'Documentos recientes',
   forget: (name) => `Olvidar ${name}`,
@@ -225,7 +227,7 @@ const ES: Messages = {
   copy: 'Copiar',
   download: 'Descargar',
   howMany: 'cuántos',
-  lossTitle: 'Esta conversión pierde información',
+  lossTitle: 'Revisa el resultado',
   truncatedPreview: (chars) =>
     `Se muestran los primeros ${chars} caracteres. Copiar entrega el texto completo.`,
   loss: {
@@ -236,6 +238,7 @@ const ES: Messages = {
     csvNestedValue: 'Un valor anidado se guarda como texto JSON y vuelve como cadena',
     csvRaggedRows: 'Las filas no comparten claves: habrá celdas vacías',
     csvTypesLost: 'CSV es texto: números y booleanos vuelven como cadenas',
+    mockRuleUnmet: 'El valor generado no cumple alguna regla del esquema',
     schemaTruncated: 'El documento es demasiado profundo o variado: el esquema está recortado',
   },
 
@@ -369,6 +372,7 @@ const EN: Messages = {
   openAnother: 'Open another document',
   dropCompare: 'Drop the document to compare against',
   dropSchema: 'Drop a JSON Schema to validate against',
+  mockFromSchema: 'Use a JSON Schema',
 
   recentDocuments: 'Recent documents',
   forget: (name) => `Forget ${name}`,
@@ -438,7 +442,7 @@ const EN: Messages = {
   copy: 'Copy',
   download: 'Download',
   howMany: 'how many',
-  lossTitle: 'This conversion loses information',
+  lossTitle: 'Check the result',
   truncatedPreview: (chars) =>
     `Showing the first ${chars} characters. Copy gives you the whole text.`,
   loss: {
@@ -449,6 +453,7 @@ const EN: Messages = {
     csvNestedValue: 'A nested value is stored as JSON text and comes back as a string',
     csvRaggedRows: 'Rows do not share keys: some cells will be empty',
     csvTypesLost: 'CSV is text: numbers and booleans come back as strings',
+    mockRuleUnmet: 'The generated value does not satisfy one of the schema rules',
     schemaTruncated: 'The document is too deep or too varied: the schema is truncated',
   },
 

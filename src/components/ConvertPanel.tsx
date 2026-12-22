@@ -1,10 +1,11 @@
 import { LANGUAGES } from '../core/codegen';
 import type { ConvertOutput } from '../core/convert';
-import type { OutputFormat } from '../lib/use-convert';
+import type { ConvertState, MockState, OutputFormat } from '../lib/use-convert';
 import { CONVERT_PREVIEW_CHARS } from '../core/limits';
 import { formatCount } from '../lib/format';
 import { useMessages } from '../lib/i18n';
 import { describeFailure } from '../lib/describe-failure';
+import { DropZone } from './DropZone';
 
 const DATA_FORMATS: readonly OutputFormat[] = ['yaml', 'toml', 'csv', 'schema', 'mock'];
 const FORMATS: readonly OutputFormat[] = [...DATA_FORMATS, ...LANGUAGES];
@@ -25,19 +26,13 @@ const LABELS: Record<OutputFormat, string> = {
 };
 
 interface ConvertPanelProps {
-  format: OutputFormat;
-  output: ConvertOutput | null;
-  error: string | null;
-  isRunning: boolean;
-  onFormatChange: (format: OutputFormat) => void;
+  convert: ConvertState;
   onCopy: (text: string) => void;
   onDownload: (text: string, format: OutputFormat) => void;
-  mockCount: number;
-  onMockCountChange: (count: number) => void;
 }
 
 export function ConvertPanel(props: ConvertPanelProps) {
-  const { output, error, isRunning } = props;
+  const { output, error, isRunning } = props.convert;
   const messages = useMessages();
 
   return (
@@ -54,8 +49,8 @@ export function ConvertPanel(props: ConvertPanelProps) {
 }
 
 function ConvertBar(props: ConvertPanelProps) {
-  const { format, output, onFormatChange, onCopy, onDownload, mockCount, onMockCountChange } =
-    props;
+  const { convert, onCopy, onDownload } = props;
+  const { format, output, setFormat, mock } = convert;
   const messages = useMessages();
   const text = output?.text ?? '';
 
@@ -67,13 +62,13 @@ function ConvertBar(props: ConvertPanelProps) {
           type="button"
           className={candidate === format ? 'modes__button modes__button--active' : 'modes__button'}
           onClick={() => {
-            onFormatChange(candidate);
+            setFormat(candidate);
           }}
         >
           {LABELS[candidate]}
         </button>
       ))}
-      {format === 'mock' && <MockCount value={mockCount} onChange={onMockCountChange} />}
+      {format === 'mock' && <MockOptions mock={mock} />}
       {text !== '' && (
         <>
           <button
@@ -133,20 +128,38 @@ function ConvertOutputView({ output }: { output: ConvertOutput }) {
   );
 }
 
-function MockCount({ value, onChange }: { value: number; onChange: (count: number) => void }) {
+function MockOptions({ mock }: { mock: MockState }) {
   const messages = useMessages();
 
   return (
-    <label className="diff__key">
-      {messages.howMany}
-      <input
-        type="number"
-        min={1}
-        value={value}
-        onChange={(event) => {
-          onChange(Number(event.target.value));
-        }}
-      />
-    </label>
+    <>
+      <label className="diff__key">
+        {messages.howMany}
+        <input
+          type="number"
+          min={1}
+          value={mock.count}
+          onChange={(event) => {
+            mock.setCount(Number(event.target.value));
+          }}
+        />
+      </label>
+      {mock.schemaName === null ? (
+        <DropZone onFile={mock.setSchema} label={messages.mockFromSchema} isCompact />
+      ) : (
+        <span className="diff__key">
+          {messages.against(mock.schemaName)}
+          <button
+            type="button"
+            className="diff__clear"
+            onClick={() => {
+              mock.setSchema(null);
+            }}
+          >
+            {messages.remove}
+          </button>
+        </span>
+      )}
+    </>
   );
 }

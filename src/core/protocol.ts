@@ -34,7 +34,7 @@ export type WorkerRequest =
   | { id: number; type: 'inferSchema' }
   | { id: number; type: 'validate'; file: File; limit: number }
   | { id: number; type: 'codegen'; language: Language }
-  | { id: number; type: 'mock'; count: number }
+  | { id: number; type: 'mock'; count: number; schema: File | null }
   | { id: number; type: 'stats' }
   | { id: number; type: 'branches'; limit: number };
 
@@ -57,14 +57,13 @@ export type WorkerResponse =
   | { id: number; ok: true; type: 'compareFile' | 'compareText'; result: CompareResult }
   | { id: number; ok: true; type: 'clearCompare'; result: null }
   | { id: number; ok: true; type: 'diff'; result: DiffResult }
-  | { id: number; ok: true; type: 'convert'; result: ConvertOutput }
+  | { id: number; ok: true; type: 'convert' | 'mock'; result: ConvertOutput }
   | { id: number; ok: true; type: 'importFile'; result: ParseResult }
   | { id: number; ok: true; type: 'query'; result: QueryResult }
   | { id: number; ok: true; type: 'jq'; result: JqOutput }
   | { id: number; ok: true; type: 'inferSchema'; result: InferResult }
   | { id: number; ok: true; type: 'validate'; result: ValidationResult }
   | { id: number; ok: true; type: 'codegen'; result: string }
-  | { id: number; ok: true; type: 'mock'; result: string }
   | { id: number; ok: true; type: 'stats'; result: DocumentStats }
   | { id: number; ok: true; type: 'branches'; result: BranchReport }
   | { id: number; ok: false; error: string };

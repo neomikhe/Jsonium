@@ -145,8 +145,8 @@ export class DocumentClient {
     return this.send<string>((id) => ({ id, type: 'codegen', language }));
   }
 
-  mock(count: number): Promise<string> {
-    return this.send<string>((id) => ({ id, type: 'mock', count }));
+  mock(count: number, schema: File | null): Promise<ConvertOutput> {
+    return this.send<ConvertOutput>((id) => ({ id, type: 'mock', count, schema }));
   }
 
   stats(): Promise<DocumentStats> {

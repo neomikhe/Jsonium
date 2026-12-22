@@ -27,6 +27,7 @@ export function DropZone({ onFile, isCompact = false, label }: DropZoneProps) {
     (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.item(0) ?? null;
       if (file !== null) onFile(file);
+      event.target.value = '';
     },
     [onFile],
   );

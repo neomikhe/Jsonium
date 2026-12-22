@@ -1,5 +1,4 @@
-import type { ConvertOutput } from '../core/convert';
-import type { OutputFormat } from '../lib/use-convert';
+import type { ConvertState, OutputFormat } from '../lib/use-convert';
 import type { DiffResult } from '../core/diff';
 import type { ValidationResult } from '../core/validate-schema';
 import type { SearchResult } from '../core/search';
@@ -26,16 +25,6 @@ export interface SearchBinding {
   error: string | null;
   isSearching: boolean;
   setQuery: (query: string) => void;
-}
-
-export interface ConvertBinding {
-  format: OutputFormat;
-  output: ConvertOutput | null;
-  error: string | null;
-  isRunning: boolean;
-  setFormat: (format: OutputFormat) => void;
-  mockCount: number;
-  setMockCount: (count: number) => void;
 }
 
 export interface ValidateBinding {
@@ -68,7 +57,7 @@ interface DocumentPaneProps {
   tree: TreeBinding;
   search: SearchBinding;
   diff: DiffState;
-  convert: ConvertBinding;
+  convert: ConvertState;
   query: QueryState;
   validate: ValidateBinding;
   actions: NodeActionBinding;
@@ -135,17 +124,11 @@ export function DocumentPane(props: DocumentPaneProps) {
 
       {mode === 'convert' && (
         <ConvertPanel
-          format={convert.format}
-          output={convert.output}
-          error={convert.error}
-          isRunning={convert.isRunning}
-          onFormatChange={convert.setFormat}
+          convert={convert}
           onCopy={(text) => {
             actions.onCopyText(text, messages.conversionCopied);
           }}
           onDownload={onDownload}
-          mockCount={convert.mockCount}
-          onMockCountChange={convert.setMockCount}
         />
       )}
 

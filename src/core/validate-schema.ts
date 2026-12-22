@@ -2,7 +2,7 @@ import { DocumentFailure } from './failure';
 import type { JsonSchema } from './infer-schema';
 import { ROOT_PATH } from './json-path';
 import { isArrayValue, isPlainRecord } from './json-value';
-import { SchemaRefs } from './schema-refs';
+import { SchemaRefs, itemSchemas } from './schema-refs';
 import { RULE_CHECKS, fault, matchesPattern } from './schema-rules';
 import type { SchemaCheck, SchemaTarget, ValidationError } from './schema-rules';
 import { pushReversed } from './stack';
@@ -160,12 +160,6 @@ function itemTargets({ schema, link }: SchemaTarget, items: readonly unknown[]):
     if (!isPlainRecord(own)) return [];
     return [{ value, schema: own, link: { parent: link, key: null, index } }];
   });
-}
-
-function itemSchemas(schema: JsonSchema): { tuple: readonly unknown[]; rest: unknown } {
-  const { items, prefixItems, additionalItems } = schema;
-  if (isArrayValue(items)) return { tuple: items, rest: additionalItems };
-  return { tuple: isArrayValue(prefixItems) ? prefixItems : [], rest: items };
 }
 
 function propertyTargets(target: SchemaTarget, record: Record<string, unknown>): SchemaTarget[] {

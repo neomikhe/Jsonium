@@ -18,6 +18,7 @@ import {
   EDITOR_MAX_BYTES,
   INDENT_SPACES,
   JQ_MAX_BYTES,
+  MOCK_MAX_WARNINGS,
   MOCK_SEED,
 } from '../core/limits';
 import { generateMock } from '../core/mock';
@@ -126,10 +127,20 @@ function runCodegen(request: CodegenRequest): string {
   return generateTypes(inferSchema(requireMain()).schema, request.language);
 }
 
-function runMock(request: MockRequest): string {
-  const schema = inferSchema(requireMain()).schema;
+async function runMock(request: MockRequest): Promise<ConvertOutput> {
+  const schema = await mockSchema(request.schema);
   const mock = generateMock(schema, { count: request.count, seed: MOCK_SEED });
-  return JSON.stringify(mock, null, INDENT_SPACES);
+  const unmet = validateSchema(mock, schema, MOCK_MAX_WARNINGS).errors;
+  return {
+    text: JSON.stringify(mock, null, INDENT_SPACES),
+    losses: unmet.map(({ path }) => ({ kind: 'mockRuleUnmet', path })),
+    failure: null,
+  };
+}
+
+async function mockSchema(file: File | null): Promise<unknown> {
+  if (file === null) return inferSchema(requireMain()).schema;
+  return JSON.parse(await file.text());
 }
 
 function parseCompare(text: string, sizeBytes: number): CompareResult {
@@ -288,7 +299,7 @@ async function handleRequest(request: WorkerRequest): Promise<WorkerResponse> {
     case 'codegen':
       return { id, ok: true, type: 'codegen', result: runCodegen(request) };
     case 'mock':
-      return { id, ok: true, type: 'mock', result: runMock(request) };
+      return { id, ok: true, type: 'mock', result: await runMock(request) };
     case 'stats':
       return { id, ok: true, type: 'stats', result: computeStats(requireMain()) };
     case 'branches':

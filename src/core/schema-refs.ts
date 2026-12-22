@@ -4,6 +4,11 @@ import type { JsonSchema } from './infer-schema';
 const REF = '$ref';
 const ARRAY_INDEX = /^\d+$/;
 
+export interface ItemSchemas {
+  tuple: readonly unknown[];
+  rest: unknown;
+}
+
 export interface SchemaChain {
   schemas: readonly JsonSchema[];
   brokenRef: string | null;
@@ -34,6 +39,12 @@ export class SchemaRefs {
     }
     return { schemas: [...schemas], brokenRef: null };
   }
+}
+
+export function itemSchemas(schema: JsonSchema): ItemSchemas {
+  const { items, prefixItems, additionalItems } = schema;
+  if (isArrayValue(items)) return { tuple: items, rest: additionalItems };
+  return { tuple: isArrayValue(prefixItems) ? prefixItems : [], rest: items };
 }
 
 function resolvePointer(root: unknown, ref: string): unknown {

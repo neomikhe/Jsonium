@@ -34,14 +34,20 @@ export function extensionFor(format: OutputFormat): string {
   return EXTENSIONS[format];
 }
 
-interface ConvertState {
+export interface MockState {
+  count: number;
+  schemaName: string | null;
+  setCount: (count: number) => void;
+  setSchema: (schema: File | null) => void;
+}
+
+export interface ConvertState {
   format: OutputFormat;
   output: ConvertOutput | null;
   error: string | null;
   isRunning: boolean;
   setFormat: (format: OutputFormat) => void;
-  mockCount: number;
-  setMockCount: (count: number) => void;
+  mock: MockState;
 }
 
 export function useConvert(
@@ -54,12 +60,13 @@ export function useConvert(
   const [error, setError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [mockCount, setCount] = useState(MOCK_DEFAULT_COUNT);
+  const [mockSchema, setSchema] = useState<File | null>(null);
 
   const isReady = status.state === 'ready';
 
   const run = useCallback(() => {
     setIsRunning(true);
-    void produce(client, format, mockCount)
+    void produce(client, format, { count: mockCount, schema: mockSchema })
       .then((result) => {
         setOutput(result);
         setError(null);
@@ -72,7 +79,7 @@ export function useConvert(
       .finally(() => {
         setIsRunning(false);
       });
-  }, [client, format, mockCount]);
+  }, [client, format, mockCount, mockSchema]);
 
   useEffect(() => {
     if (!isActive || !isReady) return;
@@ -83,16 +90,23 @@ export function useConvert(
     setCount(Math.max(1, Math.min(MOCK_MAX_COUNT, count)));
   }, []);
 
-  return { format, output, error, isRunning, setFormat, mockCount, setMockCount };
+  const mock: MockState = {
+    count: mockCount,
+    schemaName: mockSchema?.name ?? null,
+    setCount: setMockCount,
+    setSchema,
+  };
+
+  return { format, output, error, isRunning, setFormat, mock };
 }
 
 function produce(
   client: DocumentClient,
   format: OutputFormat,
-  mockCount: number,
+  mock: { count: number; schema: File | null },
 ): Promise<ConvertOutput> {
   if (format === 'schema') return client.inferSchema().then(toSchemaOutput);
-  if (format === 'mock') return client.mock(mockCount).then(toPlainOutput);
+  if (format === 'mock') return client.mock(mock.count, mock.schema);
   if (LANGUAGE_FORMATS.has(format)) return client.codegen(format as Language).then(toPlainOutput);
   return client.convert(format as ConvertFormat);
 }

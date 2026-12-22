@@ -25,4 +25,5 @@ export const SHARE_MAX_CHARS = 200000;
 export const MOCK_DEFAULT_COUNT = 5;
 export const MOCK_MAX_COUNT = 1000;
 export const MOCK_SEED = 20260826;
+export const MOCK_MAX_WARNINGS = 20;
 export const INDENT_SPACES = 2;
