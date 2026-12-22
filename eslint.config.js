@@ -26,6 +26,10 @@ const FORBIDDEN_SYNTAX = [
     selector: "AssignmentExpression[left.property.name='__proto__']",
     message: 'Prototype pollution: nunca asignes __proto__.',
   },
+  {
+    selector: "NewExpression[callee.name='Worker']",
+    message: 'Usa spawnWorker: un worker cargado por URL no hereda la CSP.',
+  },
 ];
 
 export default tseslint.config(
@@ -64,6 +68,10 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
     },
+  },
+  {
+    files: ['src/lib/spawn-worker.ts'],
+    rules: { 'no-restricted-syntax': 'off' },
   },
   {
     files: ['**/*.test.{ts,tsx}'],

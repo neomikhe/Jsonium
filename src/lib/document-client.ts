@@ -12,7 +12,8 @@ import type { SearchResult } from '../core/search';
 import type { SerializeOptions } from '../core/serialize';
 import type { TrailStep } from '../core/trail';
 import type { DocumentStats, NodeId, NodeSummary, ParseResult } from '../core/types';
-import ParseWorker from '../workers/parse.worker?worker';
+import parseWorkerUrl from '../workers/parse.worker?worker&url';
+import { spawnWorker } from './spawn-worker';
 
 interface PendingCall {
   resolve: (value: unknown) => void;
@@ -33,7 +34,9 @@ export class DocumentClient {
   private nextId = 0;
   private failure: FailureCode | null = null;
 
-  constructor(spawn: () => WorkerLike = () => new ParseWorker() as unknown as WorkerLike) {
+  constructor(
+    spawn: () => WorkerLike = () => spawnWorker(parseWorkerUrl) as unknown as WorkerLike,
+  ) {
     this.worker = spawn();
     this.worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       this.settle(event.data);
