@@ -9,6 +9,7 @@ import { pushReversed } from './stack';
 
 const MAX_BRANCH_DEPTH = 500;
 const COMBINATORS = ['allOf', 'anyOf', 'oneOf'];
+const FORBIDDEN: JsonSchema = { not: {} };
 const UNCHECKED_KEYWORDS = [
   '$dynamicRef',
   'contains',
@@ -51,6 +52,7 @@ class Validator {
   private readonly refs: SchemaRefs;
   private readonly plans = new Map<JsonSchema, readonly SchemaCheck[]>();
   private readonly active = new Map<JsonSchema, Set<unknown>>();
+  private readonly verdicts = new Map<JsonSchema, Map<unknown, boolean>>();
   private branchDepth = 0;
   private readonly checks: readonly SchemaCheck[] = [
     ...RULE_CHECKS,
@@ -80,6 +82,10 @@ class Validator {
   }
 
   private visit(target: SchemaTarget, errors: ValidationError[], stack: SchemaTarget[]): void {
+    if (target.schema === FORBIDDEN) {
+      errors.push(fault(target, 'forbidden', ''));
+      return;
+    }
     for (const { run } of this.planFor(target.schema)) {
       for (const found of run(target)) errors.push(found);
     }
@@ -119,16 +125,24 @@ class Validator {
 
   private passes(target: SchemaTarget, branch: unknown): boolean {
     if (!isPlainRecord(branch)) return branch !== false;
+    if (this.branchDepth === 0) this.verdicts.clear();
+    const known = this.verdicts.get(branch) ?? new Map<unknown, boolean>();
+    const verdict = known.get(target.value) ?? this.evaluate(target.value, branch);
+    this.verdicts.set(branch, known.set(target.value, verdict));
+    return verdict;
+  }
+
+  private evaluate(value: unknown, branch: JsonSchema): boolean {
     const values = this.active.get(branch) ?? new Set();
-    if (values.has(target.value) || this.branchDepth >= MAX_BRANCH_DEPTH) {
+    if (values.has(value) || this.branchDepth >= MAX_BRANCH_DEPTH) {
       throw new DocumentFailure('schema-recursion');
     }
-    this.active.set(branch, values.add(target.value));
+    this.active.set(branch, values.add(value));
     this.branchDepth += 1;
-    const isValid = this.findErrors({ value: target.value, schema: branch, link: null }, 1);
+    const errors = this.findErrors({ value, schema: branch, link: null }, 1);
     this.branchDepth -= 1;
-    values.delete(target.value);
-    return isValid.length === 0;
+    values.delete(value);
+    return errors.length === 0;
   }
 }
 
@@ -154,10 +168,10 @@ function childTargets(target: SchemaTarget): SchemaTarget[] {
 
 function itemTargets({ schema, link }: SchemaTarget, items: readonly unknown[]): SchemaTarget[] {
   const { tuple, rest } = itemSchemas(schema);
-  if (tuple.length === 0 && !isPlainRecord(rest)) return [];
+  if (tuple.length === 0 && asSchema(rest) === null) return [];
   return items.flatMap((value, index) => {
-    const own = index < tuple.length ? tuple[index] : rest;
-    if (!isPlainRecord(own)) return [];
+    const own = asSchema(index < tuple.length ? tuple[index] : rest);
+    if (own === null) return [];
     return [{ value, schema: own, link: { parent: link, key: null, index } }];
   });
 }
@@ -179,7 +193,15 @@ function propertySchemas(schema: JsonSchema, key: string): JsonSchema[] {
   return [
     ownValue(toRecord(schema['properties']), key),
     ...matchingPatterns(schema, key).map((pattern) => patterns[pattern]),
-  ].filter(isPlainRecord);
+  ]
+    .map(asSchema)
+    .filter((own) => own !== null);
+}
+
+// En JSON Schema un subesquema false prohíbe cualquier valor; true equivale a no poner nada
+function asSchema(source: unknown): JsonSchema | null {
+  if (source === false) return FORBIDDEN;
+  return isPlainRecord(source) ? source : null;
 }
 
 function isDeclared(schema: JsonSchema, key: string): boolean {

@@ -322,3 +322,82 @@ describe('validate: precision', () => {
     ]);
   });
 });
+
+describe('validate: subesquemas booleanos', () => {
+  it.each([
+    [{ properties: { a: false } }, { a: 1 }, '$.a'],
+    [{ prefixItems: [{ type: 'number' }], items: false }, [1, 2], '$[1]'],
+    [{ items: [{ type: 'number' }], additionalItems: false }, [1, 2], '$[1]'],
+    [{ items: false }, [1], '$[0]'],
+    [{ patternProperties: { '^x': false } }, { x1: 1 }, '$.x1'],
+  ])('false prohibe el valor: %j', (schema, value, path) => {
+    expect(validateSchema(value, schema, 10).errors).toEqual([
+      { path, keyword: 'forbidden', detail: '' },
+    ]);
+  });
+
+  it('true admite cualquier valor', () => {
+    const schema = { properties: { a: true }, items: true };
+    expect(validateSchema({ a: 1 }, schema, 10).isValid).toBe(true);
+    expect(validateSchema([1, 'x'], schema, 10).isValid).toBe(true);
+  });
+});
+
+describe('validate: multipleOf con cocientes grandes', () => {
+  it.each([
+    [5000000005, 10, false],
+    [1000000000.5, 1, false],
+    [5000000.005, 0.01, false],
+    [5000000000, 10, true],
+    [0.3, 0.1, true],
+    [19.99, 0.01, true],
+    [1234567.89, 0.01, true],
+  ])('%d frente a %d', (value, multipleOf, expected) => {
+    expect(validateSchema(value, { multipleOf }, 1).isValid).toBe(expected);
+  });
+});
+
+describe('validate: coste acotado', () => {
+  const operation = (name: string) => ({
+    type: 'object',
+    properties: { left: { $ref: '#' }, right: { $ref: '#' }, op: { const: name } },
+    required: ['left', 'right', 'op'],
+  });
+  const grammar = { oneOf: [{ type: 'number' }, ...['add', 'sub', 'mul'].map(operation)] };
+
+  it('una gramatica recursiva no crece exponencialmente', () => {
+    let expression: unknown = 1;
+    for (let depth = 0; depth < 60; depth += 1)
+      expression = { left: expression, right: 1, op: 'mul' };
+    const startedAt = performance.now();
+    expect(validateSchema(expression, grammar, 10).isValid).toBe(true);
+    expect(performance.now() - startedAt).toBeLessThan(2000);
+  });
+
+  it('una cadena de referencias dobles tampoco', () => {
+    const $defs: Record<string, unknown> = { a40: { type: 'number' } };
+    for (let level = 0; level < 40; level += 1) {
+      const next = { $ref: `#/$defs/a${level + 1}` };
+      $defs[`a${level}`] = { allOf: [next, next] };
+    }
+    expect(validateSchema(1, { $ref: '#/$defs/a0', $defs }, 10).isValid).toBe(true);
+  });
+
+  it('un enum amplio se comprueba sin comparar estructuras', () => {
+    const options = Array.from({ length: 250 }, (_, index) => `opcion-${index}`);
+    const rows = Array.from({ length: 20_000 }, () => 'opcion-249');
+    const startedAt = performance.now();
+    expect(validateSchema(rows, { items: { enum: options } }, 10).isValid).toBe(true);
+    expect(performance.now() - startedAt).toBeLessThan(1500);
+  });
+});
+
+describe('validate: uniqueItems', () => {
+  it('el orden de las claves no distingue dos objetos', () => {
+    const value = [
+      { a: 1, b: 2 },
+      { b: 2, a: 1 },
+    ];
+    expect(validateSchema(value, { uniqueItems: true }, 10).isValid).toBe(false);
+  });
+});

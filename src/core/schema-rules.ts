@@ -3,8 +3,10 @@ import type { JsonSchema } from './infer-schema';
 import type { PathLink } from './json-path';
 import { pathFrom } from './json-path';
 import { isArrayValue, isPlainRecord, kindOf } from './json-value';
+import { serialize } from './serialize';
 
-const ROUNDING_MARGIN = 1e-9;
+const ROUNDING_STEPS = 4;
+const MAX_MARGIN = 0.1;
 
 export interface ValidationError {
   path: string;
@@ -83,8 +85,9 @@ function compile(pattern: string, flags: string): RegExp | null {
 }
 
 function isMultiple(value: number, factor: number): boolean {
+  if (Number.isInteger(value) && Number.isInteger(factor)) return value % factor === 0;
   const quotient = value / factor;
-  const margin = ROUNDING_MARGIN * Math.max(1, Math.abs(quotient));
+  const margin = Math.min(MAX_MARGIN, ROUNDING_STEPS * Number.EPSILON * Math.abs(quotient));
   return Math.abs(quotient - Math.round(quotient)) <= margin;
 }
 
@@ -113,7 +116,12 @@ function checkConst(target: SchemaTarget): ValidationError[] {
 }
 
 function isSameJson(left: unknown, right: unknown): boolean {
+  if (!isContainer(left) || !isContainer(right)) return left === right;
   return diff(left, right, { arrayKey: null, limit: 1 }).changes.length === 0;
+}
+
+function isContainer(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
 }
 
 function checkNumbers(target: SchemaTarget): ValidationError[] {
@@ -137,7 +145,7 @@ function checkSize(target: SchemaTarget): ValidationError[] {
 
 function checkUnique(target: SchemaTarget): ValidationError[] {
   if (target.schema['uniqueItems'] !== true || !isArrayValue(target.value)) return [];
-  const seen = new Set(target.value.map((item) => JSON.stringify(item)));
+  const seen = new Set(target.value.map((item) => serialize(item, { indent: 0, sortKeys: true })));
   return seen.size === target.value.length ? [] : [fault(target, 'uniqueItems', '')];
 }
 

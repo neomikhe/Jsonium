@@ -267,6 +267,7 @@ const ES: Messages = {
   uncheckedKeywords: (keywords) => `El esquema usa reglas que no se comprueban: ${keywords}`,
   rule: {
     schema: 'el esquema debe ser un objeto',
+    forbidden: 'el esquema no admite ningún valor aquí',
     type: 'tipo incorrecto',
     enum: 'el valor no está entre los permitidos',
     const: 'el valor no coincide con const',
@@ -490,6 +491,7 @@ const EN: Messages = {
   uncheckedKeywords: (keywords) => `The schema uses rules that are not checked: ${keywords}`,
   rule: {
     schema: 'the schema must be an object',
+    forbidden: 'the schema allows no value here',
     type: 'wrong type',
     enum: 'value is not one of the allowed ones',
     const: 'value does not match const',
